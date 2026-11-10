@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Photo pipeline self-test</title>
+<style>
+:root{color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{background:Canvas;color:CanvasText;font:16px/1.55 system-ui,sans-serif;max-width:720px;margin:0 auto;padding:20px}
+h1{font-size:24px;margin:0 0 8px}p{margin:8px 0}
+button,input{font:inherit}button{padding:12px 18px;margin:8px 8px 8px 0}
+pre{white-space:pre-wrap;word-break:break-word;font-size:13px;padding:12px;border:1px solid #8886;min-height:80px}
+</style>
+</head>
+<body>
+<h1>Photo pipeline self-test</h1>
+<p>Pick photos from this device (try a 50 MP photo, a HEIC photo, and a normal one). The page runs the same resizing steps as the planned uploader and reports what worked. <b>Nothing is uploaded; everything stays on this device.</b></p>
+<input id="f" type="file" multiple accept="image/*,.heic,.heif">
+<div><button id="c">Copy report</button></div>
+<pre id="o">No photos selected yet.</pre>
+<script>
+const out=document.getElementById("o");let rep=[];
+const log=s=>{rep.push(s);out.textContent=rep.join("\n\n")};
+const webpOK=()=>new Promise(r=>{const c=document.createElement("canvas");c.width=c.height=1;c.toBlob(b=>r(!!b&&b.type==="image/webp"),"image/webp",.8)});
+function dims(buf){try{const v=new DataView(buf);if(v.getUint16(0)!==0xFFD8)return null;let p=2;while(p<v.byteLength-9){const m=v.getUint16(p);if(m>=0xFFC0&&m<=0xFFCF&&m!==0xFFC4&&m!==0xFFC8&&m!==0xFFCC)return[v.getUint16(p+7),v.getUint16(p+5)];p+=2+v.getUint16(p+2)}}catch(e){}return null}
+const hasMeta=buf=>/Exif|EXIF|XMP|ns\.adobe/.test(new TextDecoder("latin1").decode(new Uint8Array(buf)));
+async function run(files){
+rep=[];const w=await webpOK(),type=w?"image/webp":"image/jpeg";
+log("Browser: "+navigator.userAgent);
+log("WebP encoding: "+(w?"yes":"NO, JPEG fallback would be used")+"\nOffscreenCanvas: "+(typeof OffscreenCanvas!=="undefined")+"\nWeb Worker: "+(typeof Worker!=="undefined")+"\nDevice memory (GB, approximate): "+(navigator.deviceMemory||"not reported")+"\nScreen wake lock: "+("wakeLock" in navigator));
+let gap=0,last=performance.now(),on=1;(function t(n){gap=Math.max(gap,n-last);last=n;if(on)requestAnimationFrame(t)})(last);
+for(const f of files){
+const t0=performance.now();gap=0;let line=f.name+"\n"+(f.size/1048576).toFixed(1)+" MB, "+(f.type||"unknown type");
+try{
+const d=dims(await f.slice(0,65536).arrayBuffer());
+line+=d?", "+d[0]+"x"+d[1]+" ("+(d[0]*d[1]/1e6).toFixed(0)+" MP)":", dimensions not readable (not a JPEG)";
+await crypto.subtle.digest("SHA-256",await f.arrayBuffer());line+="\nSHA-256 computed: ok";
+const opt={imageOrientation:"from-image"};
+if(d&&Math.max(d[0],d[1])>2400){if(d[0]>=d[1])opt.resizeWidth=2400;else opt.resizeHeight=2400;opt.resizeQuality="high"}
+const bmp=await createImageBitmap(f,opt),res=[];
+for(const W of [2400,1600,960,480]){
+const ww=Math.min(W,bmp.width),hh=Math.round(bmp.height*ww/bmp.width),c=document.createElement("canvas");
+c.width=ww;c.height=hh;c.getContext("2d").drawImage(bmp,0,0,ww,hh);
+const b=await new Promise(r=>c.toBlob(r,type,.8));
+if(!b||b.type!==type)throw new Error("encoder returned "+(b&&b.type));
+res.push(ww+"px "+Math.round(b.size/1024)+" KB"+(hasMeta(await b.slice(0,65536).arrayBuffer())?" [METADATA FOUND]":" [no metadata]"));
+c.width=c.height=0;await new Promise(r=>setTimeout(r));}
+bmp.close();line+="\nDecode and resize: OK\n"+res.join("\n");
+}catch(e){line+="\nFAILED: "+e.name+": "+e.message+(/hei[cf]/i.test(f.name+f.type)?"\nThis browser could not decode HEIC. A fallback decoder is needed.":"")}
+line+="\nTime: "+Math.round(performance.now()-t0)+" ms. Longest screen freeze: "+Math.round(gap)+" ms"+(performance.memory?". JS heap: "+(performance.memory.usedJSHeapSize/1048576).toFixed(0)+" MB":"");
+log(line);}
+on=0;log("Done.")}
+document.getElementById("f").onchange=e=>{out.textContent="Working…";run([...e.target.files])};
+document.getElementById("c").onclick=async()=>{try{await navigator.clipboard.writeText(rep.join("\n\n"));alert("Copied")}catch(e){alert("Select the text and copy it manually")}};
+</script>
+</body>
+</html>

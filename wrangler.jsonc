@@ -1,0 +1,18 @@
+// LOCAL DEVELOPMENT CONFIGURATION ONLY.
+// No account id, no database id, no bucket names that exist anywhere, no routes, no secrets.
+// Bindings run on your own computer (simulated). Nothing here can reach Cloudflare.
+// tests/static/config.test.ts fails the build if a real id, a route or a "remote" binding is ever added.
+{
+  "name": "furniture-api-local",
+  "main": "apps/api/src/index.ts",
+  "compatibility_date": "2025-01-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": { "ENVIRONMENT": "development", "AUTH_MODE": "dev", "TELEGRAM_API_BASE": "http://localhost:8788" },
+  "d1_databases": [{ "binding": "DB", "database_name": "furniture-local", "database_id": "local-placeholder", "migrations_dir": "migrations" }],
+  "r2_buckets": [
+    { "binding": "ORIGINALS", "bucket_name": "originals-local" },
+    { "binding": "PUBLIC_IMAGES", "bucket_name": "public-local" },
+    { "binding": "BACKUP", "bucket_name": "backup-local" }
+  ],
+  "triggers": { "crons": ["*/5 * * * *"] }
+}

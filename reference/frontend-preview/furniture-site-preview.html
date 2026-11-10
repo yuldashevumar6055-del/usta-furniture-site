@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Brand name</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Inter:wght@400;500&display=swap">
+<style>
+:root{--bg:#F7F5F0;--sf:#ECE6DA;--ln:#D8D0C2;--tx:#2A2926;--mu:#766F63;--bk:#141413;--br:#8C6F47;--hd:rgba(247,245,240,.93);color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0}
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 80px)}
+body{background:var(--bg);color:var(--tx);font:400 16px/1.65 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:#141413;z-index:10}
+h1,h2,h3,.logo{font-family:"Cormorant Garamond",Georgia,"Times New Roman",serif;font-weight:500;line-height:1.08;letter-spacing:-.01em}
+a{color:inherit;text-decoration:none}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--br);outline-offset:3px}
+.w{max-width:1200px;margin:auto;padding:0 clamp(20px,5vw,56px)}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:11;background:rgba(20,20,19,.96);color:#F3EEE4;backdrop-filter:blur(10px);border-bottom:1px solid #2b2926}
+.hb{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-block:9px}
+.logo{font-size:27px;margin-right:auto}
+nav{display:flex;gap:30px;font-size:14.5px;margin-right:24px}
+nav a{padding:6px 0;border-bottom:1px solid transparent}nav a.on{border-color:#B8976A}
+.lang{display:flex;gap:4px;font-size:13px}.lang button{padding:6px 10px;border:1px solid #3a3733;color:#a8a193}.lang button.on{border-color:#B8976A;color:#F3EEE4}.mb{display:none}
+.hero{position:relative;min-height:min(86svh,800px);display:flex;align-items:flex-end;color:#F3EEE4;background:#1c1a18;overflow:hidden}.ph{position:absolute;inset:0;background-size:cover;background-position:center}.ph.d{background:radial-gradient(70% 60% at 74% 28%,rgba(222,182,130,.6),transparent 70%),linear-gradient(100deg,#241b15,#5b4430 45%,#8a6a47 72%,#33271d),repeating-linear-gradient(90deg,rgba(0,0,0,.14) 0 3px,transparent 3px 46px)}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(14,13,12,.84),rgba(14,13,12,.12) 58%),linear-gradient(90deg,rgba(14,13,12,.5),transparent 62%)}
+.hero .w{position:relative;z-index:1;width:100%;padding-top:110px;padding-bottom:clamp(40px,9vh,92px)}
+.big{font-size:clamp(40px,6.6vw,88px);max-width:min(100%,880px)}
+.hero p{max-width:34em;margin-top:22px;opacity:.9;font-size:clamp(16px,1.6vw,19px)}
+.hero .w>*{animation:rise .9s cubic-bezier(.2,.7,.2,1) both}.hero p{animation-delay:.12s}.hero .btns{animation-delay:.24s}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 26px;font-size:15px;border:1px solid currentColor;transition:background .2s,color .2s,border-color .2s}
+.btn.p{background:#F3EEE4;color:#141413;border-color:#F3EEE4}.btn.p:hover{background:var(--br);border-color:var(--br);color:#fff}
+.btn.g:hover{background:rgba(255,255,255,.1)}
+.btn.d{border-color:var(--tx)}.btn.d:hover{border-color:var(--br);color:var(--br)}
+.dk{background:#1b1a18;color:#F3EEE4}.dk .c small{color:#a39c8e}.dk .sh a{border-color:#B8976A}.dk .c:hover h3{color:#B8976A}.sd{background:var(--sf)}
+section{padding:clamp(56px,9vw,120px) 0}
+h2{font-size:clamp(32px,4.2vw,56px)}
+.sh{display:flex;justify-content:space-between;align-items:baseline;gap:20px;flex-wrap:wrap;margin-bottom:36px}
+.sh a{font-size:14.5px;border-bottom:1px solid var(--br)}
+.cl a{display:flex;justify-content:space-between;align-items:baseline;padding:20px 0;border-top:1px solid var(--ln);font:500 clamp(28px,3.8vw,46px)/1.1 "Cormorant Garamond",Georgia,serif;transition:padding .25s,color .25s}
+.cl a:last-child{border-bottom:1px solid var(--ln)}.cl a:hover{padding-left:14px;color:var(--br)}
+.cl span{font:400 14px Inter,sans-serif;color:var(--mu)}
+.fg{display:grid;gap:clamp(16px,2.4vw,32px);grid-template-columns:repeat(3,1fr)}
+.c{display:block}.im{aspect-ratio:4/5;overflow:hidden;background:var(--sf)}.im svg,.im img,.gm img,.th img{width:100%;height:100%;object-fit:cover;display:block}
+.c h3{font-size:25px;margin-top:14px}.c small{color:var(--mu);font-size:13.5px}.c:hover h3{color:var(--br)}
+.wg{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(24px,4vw,56px)}
+.wg div{border-top:1px solid var(--br);padding-top:18px}.wg h3{font-size:30px;margin-bottom:10px}.wg p,.mu{color:var(--mu)}
+.band{background:var(--bk);color:#F3EEE4}.band h2{font-size:clamp(34px,5vw,68px);max-width:14em}
+footer{padding:48px 0 40px;font-size:14px;color:var(--mu);border-top:1px solid var(--ln)}
+.fl{display:flex;flex-wrap:wrap;gap:12px 32px;margin-bottom:18px;color:var(--tx)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:26px 0 36px}
+.chips button{padding:9px 16px;border:1px solid var(--ln);font-size:14px;color:var(--mu)}.chips button.on{border-color:var(--br);color:var(--tx)}
+.pg{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(22px,3vw,40px) clamp(14px,2vw,28px)}
+.more{display:block;margin:48px auto 0}
+.pj{display:grid;grid-template-columns:1.5fr 1fr;gap:clamp(28px,5vw,72px)}
+.gm{position:relative;aspect-ratio:4/3;background:var(--sf)}.gm svg{width:100%;height:100%;display:block;animation:fi .4s}
+@keyframes fi{from{opacity:0}}
+.ga{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:46px;background:var(--hd);border:1px solid var(--ln);font-size:20px}.ga.l{left:12px}.ga.r{right:12px}
+.th{display:flex;gap:10px;margin-top:10px}.th button{flex:1;aspect-ratio:4/3;opacity:.55;border:1px solid transparent;overflow:hidden;padding:0}.th button.on{opacity:1;border-color:var(--br)}.th svg{width:100%;height:100%;display:block}
+.dl{display:grid;grid-template-columns:auto 1fr;gap:10px 28px;margin:26px 0;padding:20px 0;border-block:1px solid var(--ln);font-size:15px}.dl dt{color:var(--mu)}
+.back{font-size:14px;color:var(--mu);display:inline-block;margin:28px 0 24px}
+.cg{display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,6vw,88px)}
+.ci{display:flex;justify-content:space-between;gap:16px;padding:18px 0;border-top:1px solid var(--ln);font-size:17px}.ci:last-child{border-bottom:1px solid var(--ln)}.ci span{color:var(--mu);font-size:14px}
+label{display:block;margin-top:22px;font-size:14px;color:var(--mu)}
+input,textarea{width:100%;font:inherit;font-size:17px;padding:12px 0;background:none;border:0;border-bottom:1px solid var(--ln);color:var(--tx);border-radius:0;resize:none}
+input:focus,textarea:focus{outline:0;border-color:var(--br)}
+.er{color:#B0503F;font-size:13.5px;min-height:20px}.ok{padding:22px;border:1px solid var(--br)}
+.sb{display:none}
+@media(max-width:900px){.pg{grid-template-columns:1fr 1fr}.pj,.cg{grid-template-columns:1fr}}
+@media(max-width:760px){
+.hb{gap:10px}.mb{display:block;font-size:13px;padding:6px 12px;border:1px solid #3a3733}nav{display:none;order:3;flex-basis:100%;flex-direction:column;gap:0;margin:0}nav.open{display:flex}nav a{padding:13px 0;border-bottom:1px solid #2b2926;font-size:16px}.logo{font-size:24px}
+.fg,.wg{grid-template-columns:1fr}
+.pg{gap:20px 12px}.c h3{font-size:20px}.hero{min-height:80svh}.hero .w{padding-top:80px;padding-bottom:32px}.hero .btns{gap:10px;margin-top:24px}.hero .btn{flex:1;justify-content:center;padding:0 12px;white-space:nowrap}
+.sb{display:grid;grid-template-columns:repeat(3,1fr);position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--bk);padding-bottom:env(safe-area-inset-bottom,0px)}
+.sb a{padding:15px 0;text-align:center;color:#F3EEE4;font-size:14px;border-left:1px solid #34322e}.sb a:first-child{border:0}
+body{padding-bottom:54px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="w hb" id="hb"></div></header>
+<main id="m"></main>
+<footer><div class="w" id="ft"></div></footer>
+<div class="sb" id="sb"></div>
+<script>
+/* CONFIG: placeholders. In Phase 4 these come from the admin Settings screen, never from code. */
+const C={brand:"Brand name",phone:"+998 00 000 00 00",tel:"+998000000000",tg:"brand_placeholder",wa:"998000000000",map:"https://maps.google.com/?q=placeholder"};
+const K=["kitchens","wardrobes","bedroom","living","office","other"];
+const T={
+uz:{nav:["Loyihalar","Biz haqimizda","Aloqa"],menu:"Menyu",h1:"Buyurtma asosida mebel — aynan sizning xonangiz uchun",lead:"Oshxona, shkaf, yotoqxona va ofis mebellarini oʻlchamingiz va didingizga moslab, oʻz ustaxonamizda yasaymiz.",c1:"Loyihani muhokama qilish",c2:"Loyihalarni koʻrish",
+cats:["Oshxonalar","Shkaflar","Yotoqxona mebeli","Mehmonxona mebeli","Ofis mebeli","Boshqa loyihalar"],tc:"Mebel turlari",tf:"Tanlangan loyihalar",all:"Barcha loyihalar",why:"Nega bizni tanlashadi",
+w:[["Oʻlchamga aniq","Xonani oʻzimiz oʻlchaymiz va mebelni har bir santimetrigacha moslab yasaymiz."],["Oʻz ustaxonamiz","Hamma bosqich bir joyda: loyiha, ishlab chiqarish va oʻrnatish."],["Muddatga rioya","Kelishilgan muddatda topshiramiz va ishimizga kafolat beramiz."]],
+band:"Loyihangiz haqida gaplashamiz",ab:"Biz haqimizda",abt:["Oilaviy ustaxonamiz buyurtma asosida mebel tayyorlaydi. Har bir loyiha oʻlchovdan boshlanadi: xona, ehtiyoj va byudjetni birga muhokama qilamiz.","Keyin chizma tuzamiz, mebelni oʻzimiz yasab, oʻrnatib beramiz. Bu matn vaqtinchalik: haqiqiy tajriba va ish usuli keyin yoziladi."],
+ct:"Aloqa",lb:["Telefon","Telegram","WhatsApp","Manzil"],addr:"Manzil keyin qoʻshiladi",map:"Xaritada ochish",f:["Ismingiz","Telefon raqamingiz","Qanday mebel kerak?","Soʻrov yuborish"],e:["Ismingizni kiriting","Telefon raqamini toʻliq kiriting","Qisqacha yozing"],ok:"Rahmat! Soʻrovingiz qabul qilindi, tez orada siz bilan bogʻlanamiz.",
+back:"Barcha loyihalar",det:["Kategoriya","Yil","Material"],mat:"Shponli MDF",desc:"Bu loyiha buyurtmachining xonasi va xohishiga moslab ishlab chiqildi. Matn vaqtinchalik: haqiqiy tavsif administrator panelidan kiritiladi.",sim:"Shunga oʻxshash loyihani muhokama qilish",rel:"Oʻxshash loyihalar",more:"Yana koʻrsatish",allc:"Barchasi",call:"Qoʻngʻiroq",wam:t=>`Assalomu alaykum! Saytdagi “${t}” loyihasi qiziqtirdi.`,note:"Namunaviy koʻrinish: matn, kontaktlar va chizmalar vaqtinchalik."},
+ru:{nav:["Проекты","О нас","Контакты"],menu:"Меню",h1:"Мебель на заказ — под ваше пространство",lead:"Кухни, шкафы, спальни и офисную мебель делаем в собственной мастерской по вашим размерам и вкусу.",c1:"Обсудить проект",c2:"Смотреть проекты",
+cats:["Кухни","Шкафы","Мебель для спальни","Мебель для гостиной","Офисная мебель","Другие проекты"],tc:"Виды мебели",tf:"Избранные проекты",all:"Все проекты",why:"Почему выбирают нас",
+w:[["Точно по размеру","Сами замеряем помещение и делаем мебель с точностью до сантиметра."],["Своя мастерская","Все этапы в одном месте: проект, производство и установка."],["Соблюдаем сроки","Сдаём в оговорённый срок и даём гарантию на работу."]],
+band:"Обсудим ваш проект",ab:"О нас",abt:["Наша семейная мастерская делает мебель на заказ. Каждый проект начинается с замера: вместе обсуждаем помещение, задачи и бюджет.","Затем готовим чертёж, изготавливаем и устанавливаем мебель сами. Этот текст временный: реальный опыт и способ работы добавим позже."],
+ct:"Контакты",lb:["Телефон","Telegram","WhatsApp","Адрес"],addr:"Адрес будет добавлен позже",map:"Открыть на карте",f:["Ваше имя","Номер телефона","Какая мебель нужна?","Отправить заявку"],e:["Введите имя","Введите номер телефона полностью","Напишите коротко"],ok:"Спасибо! Заявка принята, скоро свяжемся с вами.",
+back:"Все проекты",det:["Категория","Год","Материал"],mat:"МДФ со шпоном",desc:"Проект разработан под помещение и пожелания заказчика. Текст временный: реальное описание вносится через панель администратора.",sim:"Обсудить похожий проект",rel:"Похожие проекты",more:"Показать ещё",allc:"Все",call:"Позвонить",wam:t=>`Здравствуйте! Заинтересовал проект «${t}» на сайте.`,note:"Демонстрационный вид: тексты, контакты и чертежи временные."}};
+const P=[[0,2024,"Yengil oshxona, eman shponi","Светлая кухня, шпон дуба"],[0,2023,"Grafit rangli oshxona va orolcha","Графитовая кухня с островом"],[0,2022,"Burchakli oshxona","Угловая кухня"],[1,2024,"Yotoqxona uchun shkaf","Шкаф в спальню"],[1,2023,"Devorga oʻrnatilgan garderob","Встроенная гардеробная"],[2,2024,"Karavot va tumbochkalar","Кровать с тумбами"],[2,2022,"Yotoqxona majmuasi","Спальный гарнитур"],[3,2023,"Televizor devori","ТВ-стенка"],[3,2022,"Kitob javoni","Книжный стеллаж"],[4,2024,"Ish stoli va javonlar","Рабочий стол и стеллажи"],[4,2023,"Qabulxona peshtaxtasi","Стойка ресепшн"],[5,2022,"Zina ostidagi javon","Шкаф под лестницей"],[5,2024,"Kirish zonasi mebeli","Мебель для прихожей"]];
+const FT=[0,3,5];
+/* PHOTOS: real images go here (hero URL; per-project list of URLs). Empty = tonal placeholders. */
+const PH={hero:"",p:[]};const pic=(i,j)=>PH.p[i]&&PH.p[i][j]?`<img src="${PH.p[i][j]}" alt="" loading="lazy">`:art(P[i][0],i+j*2);
+function art(c,s){const W=[["#8a6a4a","#6d5239"],["#d8cdbb","#bfb29c"],["#3b3631","#2a2623"],["#a98763","#8b6b4b"],["#5a4a3c","#463a2f"]],[a,b]=W[(s+c)%5],wl=["#e9e3d8","#ddd4c4","#cfc5b4"][s%3],R=(x,y,w,H,f)=>`<rect x="${x}" y="${y}" width="${w}" height="${H}" fill="${f}"/>`,V=(x,y,H,n,w)=>Array.from({length:n-1},(_,i)=>`M${x+w/n*(i+1)} ${y}v${H}`).join(""),n=3+s%3,cr="#efe9de";let d="",l="";
+if(c==0){d=R(24,70,272,90,a)+R(24,225,272,80,b)+R(18,216,284,10,cr);l=V(24,70,90,n,272)+V(24,225,80,n,272)}
+else if(c==1){d=R(50,50,220,250,a);l=V(50,50,250,n+1,220)}
+else if(c==2)d=R(60,120,200,90,b)+R(50,200,220,80,a)+R(70,188,70,24,cr)+R(180,188,70,24,cr)+R(14,215,32,70,b)+R(274,215,32,70,b);
+else if(c==3){d=R(30,200,170,34,b)+R(30,230,170,62,a)+R(220,90,76,210,b);l="M220 160h76M220 230h76"}
+else if(c==4){d=R(40,60,240,100,b)+R(30,230,260,10,a)+R(40,240,70,60,b)+R(210,240,70,60,b);l=V(40,60,100,n,240)}
+else{d=R(60,60,200,240,a);l="M60 120h200M60 180h200M60 240h200M160 60v240"}
+return`<svg viewBox="0 0 320 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient><radialGradient id="o" cx=".7" cy=".2" r=".8"><stop offset="0" stop-color="#ffe6bf" stop-opacity=".4"/><stop offset="1" stop-color="#ffe6bf" stop-opacity="0"/></radialGradient></defs>${R(0,0,320,400,wl)}${R(0,300,320,100,"#a8957a")}${d}<path d="${l}" stroke="rgba(0,0,0,.28)" fill="none"/>${R(0,0,320,400,"url(#v)")}${R(0,0,320,400,"url(#o)")}</svg>`}
+let L,pg,ag,t,st={n:6,g:0};const M=document.getElementById("m");
+const card=(i,l)=>{const p=P[i];return`<a class="c" href="#${l}-project-${i}"><div class="im">${pic(i,0)}</div><h3>${p[l=="uz"?2:3]}</h3><small>${t.cats[p[0]]}</small></a>`};
+const cta=(c)=>`<a class="btn ${c}" href="tel:${C.tel}">${t.call}</a><a class="btn ${c}" href="https://t.me/${C.tg}">Telegram</a><a class="btn ${c}" href="https://wa.me/${C.wa}">WhatsApp</a>`;
+function home(){return`<div class="hero"><div class="ph ${PH.hero?"":"d"}"${PH.hero?` style="background-image:url(${PH.hero})"`:""}></div><div class="w"><h1 class="big">${t.h1}</h1><p>${t.lead}</p><div class="btns"><a class="btn p" href="#${L}-contact">${t.c1}</a><a class="btn g" href="#${L}-portfolio">${t.c2}</a></div></div></div>
+<section><div class="w"><div class="sh"><h2>${t.tc}</h2></div><div class="cl">${K.map((k,i)=>`<a href="#${L}-portfolio-${k}">${t.cats[i]}<span>${P.filter(p=>p[0]==i).length}</span></a>`).join("")}</div></div></section>
+<section class="dk"><div class="w"><div class="sh"><h2>${t.tf}</h2><a href="#${L}-portfolio">${t.all}</a></div><div class="fg">${FT.map(i=>card(i,L)).join("")}</div></div></section>
+<section class="sd"><div class="w"><h2 style="margin-bottom:36px">${t.why}</h2><div class="wg">${t.w.map(x=>`<div><h3>${x[0]}</h3><p>${x[1]}</p></div>`).join("")}</div></div></section>
+<section class="band"><div class="w"><h2>${t.band}</h2><div class="btns">${cta("g")}</div></div></section>`}
+function port(){const k=K.indexOf(ag),ids=P.map((_,i)=>i).filter(i=>k<0||P[i][0]==k),sh=ids.slice(0,st.n);
+return`<section style="padding-top:clamp(40px,6vw,72px)"><div class="w"><h2>${t.nav[0]}</h2><div class="chips"><button data-k="" class="${k<0?"on":""}">${t.allc}</button>${K.map((x,i)=>`<button data-k="${x}" class="${k==i?"on":""}">${t.cats[i]}</button>`).join("")}</div><div class="pg">${sh.map(i=>card(i,L)).join("")}</div>${ids.length>sh.length?`<button class="btn d more" data-more>${t.more}</button>`:""}</div></section>`}
+function proj(){const i=+ag,p=P[i];if(!p)return port();const ti=p[L=="uz"?2:3],ims=[0,1,2,3].map(j=>pic(i,j)),rel=P.map((_,j)=>j).filter(j=>P[j][0]==p[0]&&j!=i).slice(0,3),msg=encodeURIComponent(t.wam(ti)+" "+location.href);
+return`<div class="w"><a class="back" href="#${L}-portfolio">${t.back}</a><div class="pj"><div><div class="gm">${ims[st.g]}<button class="ga l" data-g="-1" aria-label="‹">‹</button><button class="ga r" data-g="1" aria-label="›">›</button></div><div class="th">${ims.map((x,j)=>`<button data-gi="${j}" class="${j==st.g?"on":""}" aria-label="${j+1}">${x}</button>`).join("")}</div></div>
+<div><h1 style="font-size:clamp(34px,4.4vw,56px)">${ti}</h1><p class="mu" style="margin-top:18px">${t.desc}</p><dl class="dl"><dt>${t.det[0]}</dt><dd>${t.cats[p[0]]}</dd><dt>${t.det[1]}</dt><dd>${p[1]}</dd><dt>${t.det[2]}</dt><dd>${t.mat}</dd></dl><a class="btn d" style="border-color:var(--br)" href="https://wa.me/${C.wa}?text=${msg}">${t.sim}</a></div></div>
+<section><h2 style="margin-bottom:32px;font-size:clamp(28px,3.4vw,42px)">${t.rel}</h2><div class="pg">${rel.map(j=>card(j,L)).join("")}</div></section></div>`}
+function about(){return`<section style="padding-top:clamp(40px,6vw,72px)"><div class="w"><div class="cg"><h1 class="big" style="font-size:clamp(40px,5.4vw,72px)">${t.ab}</h1><div style="font-size:18px;display:grid;gap:18px;align-content:start;padding-top:12px">${t.abt.map(x=>`<p>${x}</p>`).join("")}</div></div></div></section>`}
+function cont(){const l=[[t.lb[0],C.phone,"tel:"+C.tel],[t.lb[1],"@"+C.tg,"https://t.me/"+C.tg],[t.lb[2],C.phone,"https://wa.me/"+C.wa],[t.lb[3],t.addr,C.map]];
+return`<section style="padding-top:clamp(40px,6vw,72px)"><div class="w"><h1 class="big" style="font-size:clamp(40px,5.4vw,72px);margin-bottom:44px">${t.ct}</h1><div class="cg"><div>${l.map(x=>`<a class="ci" href="${x[2]}"><span>${x[0]}</span>${x[1]}</a>`).join("")}<a class="ci" href="${C.map}"><span></span>${t.map}</a></div>
+<form id="f" novalidate><label for="n">${t.f[0]}</label><input id="n" autocomplete="name"><div class="er" id="e0"></div><label for="p">${t.f[1]}</label><input id="p" type="tel" inputmode="tel" autocomplete="tel" placeholder="+998"><div class="er" id="e1"></div><label for="d">${t.f[2]}</label><textarea id="d" rows="3"></textarea><div class="er" id="e2"></div><button class="btn d" style="margin-top:14px;border-color:var(--br)">${t.f[3]}</button></form></div></div></section>`}
+function render(top){const m=location.hash.match(/^#(uz|ru)(?:-(portfolio|about|contact|project)(?:-(.+))?)?$/);
+if(!m){let s="";try{s=localStorage.getItem("lang")||""}catch(e){}location.replace("#"+(s||((navigator.language||"").startsWith("ru")?"ru":"uz")));return}
+L=m[1];pg=m[2]||"home";ag=m[3];t=T[L];try{localStorage.setItem("lang",L)}catch(e){}document.documentElement.lang=L;
+const nv=[["portfolio",t.nav[0]],["about",t.nav[1]],["contact",t.nav[2]]];
+document.getElementById("hb").innerHTML=`<a class="logo" href="#${L}">${C.brand}</a><nav>${nv.map(x=>`<a href="#${L}-${x[0]}" class="${pg==x[0]||pg=="project"&&x[0]=="portfolio"?"on":""}">${x[1]}</a>`).join("")}</nav><div class="lang">${["uz","ru"].map(l=>`<button data-l="${l}" class="${l==L?"on":""}">${l.toUpperCase()}</button>`).join("")}</div><button class="mb" data-menu>${t.menu}</button>`;
+M.innerHTML=({home,portfolio:port,project:proj,about,contact:cont})[pg]();
+document.getElementById("ft").innerHTML=`<div class="fl"><a href="tel:${C.tel}">${C.phone}</a><a href="https://t.me/${C.tg}">Telegram</a><a href="https://wa.me/${C.wa}">WhatsApp</a><a href="${C.map}">${t.map}</a></div><p>${t.note}</p>`;
+document.getElementById("sb").innerHTML=`<a href="tel:${C.tel}">${t.call}</a><a href="https://t.me/${C.tg}">Telegram</a><a href="https://wa.me/${C.wa}">WhatsApp</a>`;
+document.title=C.brand;if(top)scrollTo(0,0)}
+addEventListener("hashchange",()=>{st={n:6,g:0};render(1)});
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const D=b.dataset;
+if("menu"in D){document.querySelector("nav").classList.toggle("open")}
+else if(D.l){location.hash="#"+D.l+location.hash.slice(3)}
+else if("k"in D){location.hash="#"+L+"-portfolio"+(D.k?"-"+D.k:"")}
+else if("more"in D){st.n+=6;render(0)}
+else if(D.g){st.g=(st.g+ +D.g+4)%4;render(0)}
+else if(D.gi){st.g=+D.gi;render(0)}});
+document.addEventListener("submit",e=>{if(e.target.id!="f")return;e.preventDefault();const v=["n","p","d"].map(i=>document.getElementById(i).value.trim()),er=[!v[0],v[1].replace(/\D/g,"").length<9,!v[2]];
+er.forEach((x,i)=>document.getElementById("e"+i).textContent=x?t.e[i]:"");
+if(!er.some(Boolean))e.target.outerHTML=`<div class="ok" role="status">${t.ok}</div>`});
+render(1);
+</script>
+</body>
+</html>

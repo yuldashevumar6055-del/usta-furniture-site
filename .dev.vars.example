@@ -1,0 +1,7 @@
+# Copy to .dev.vars (Copy-Item .dev.vars.example .dev.vars). .dev.vars is git-ignored.
+# Every value below is FICTIONAL. Never paste a real token into this example file.
+DEV_ADMIN_TOKEN=fictional-local-dev-token-change-me-0001
+DEV_ADMIN_EMAIL=dev-admin@example.test
+# Local fake Telegram server (scripts/fake-telegram.mjs). Real Telegram is not contacted in development.
+TELEGRAM_BOT_TOKEN=0000000000:FICTIONAL-LOCAL-TOKEN
+TELEGRAM_CHAT_ID=-1000000000000

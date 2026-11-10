@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(wrangler deploy:*)", "Bash(npx wrangler deploy:*)", "Bash(wrangler publish:*)", "Bash(npx wrangler publish:*)",
+      "Bash(wrangler login:*)", "Bash(npx wrangler login:*)", "Bash(wrangler secret:*)", "Bash(npx wrangler secret:*)",
+      "Bash(wrangler r2 object delete:*)", "Bash(npx wrangler r2 object delete:*)", "Bash(wrangler d1 execute:* --remote:*)",
+      "Read(./.dev.vars)", "Read(./.dev.vars.*)", "Read(./.env)", "Read(./.env.*)", "Edit(./.dev.vars)"
+    ]
+  }
+}
