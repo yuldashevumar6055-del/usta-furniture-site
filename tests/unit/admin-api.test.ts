@@ -163,7 +163,7 @@ test("photos cannot be added to a missing project or one in the trash", async ()
 test("public: categories, project list with covers, one project by slug with all photos, and photo files", async () => {
   const s = setup();
   const cats = (await (await call(s.api, "GET", "/api/public/categories", undefined, {})).json()).categories;
-  assert.equal(cats.length, 7); assert.deepEqual(cats[0], { id: 1, slug: "kitchens", names: { uz: "Oshxonalar", ru: "Кухни" } });
+  assert.equal(cats.length, 9); assert.deepEqual(cats[0], { id: 1, slug: "kitchens", names: { uz: "Oshxonalar", ru: "Кухни" } });
 
   await create(s.api, "p1"); await create(s.api, "hidden");
   await seedImage(s.deps, "p1", "a", { seed: 1 }); await seedImage(s.deps, "p1", "b", { seed: 2 });

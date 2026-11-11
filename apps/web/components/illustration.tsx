@@ -5,9 +5,8 @@ const palettes: Record<CategoryId, { wall: string; wood: string; shade: string; 
   storage: { wall: "#c6b8a6", wood: "#66513e", shade: "#3d3026", stone: "#bcb09f", fabric: "#c7b9a7" },
   bedrooms: { wall: "#c4b5a4", wood: "#684e3b", shade: "#3d2e23", stone: "#b8aa98", fabric: "#d0c3b4" },
   living: { wall: "#b9ad9f", wood: "#4a382c", shade: "#2c241e", stone: "#b6aa99", fabric: "#c3b5a3" },
-  bathrooms: { wall: "#c5c6c1", wood: "#695c4e", shade: "#38332e", stone: "#c3c5bf", fabric: "#d0cec6" },
-  workspaces: { wall: "#c8bcac", wood: "#66503b", shade: "#3a2d22", stone: "#bdb09d", fabric: "#c9bba8" },
-  hallways: { wall: "#c6b8a7", wood: "#574332", shade: "#33271f", stone: "#b8ad9f", fabric: "#c5b8a7" },
+  doors: { wall: "#c8bcac", wood: "#66503b", shade: "#3a2d22", stone: "#bdb09d", fabric: "#c9bba8" },
+  stairs: { wall: "#c6b8a7", wood: "#574332", shade: "#33271f", stone: "#b8ad9f", fabric: "#c5b8a7" },
 };
 
 export function FurnitureIllustration({ category, wide = false }: { category: CategoryId; wide?: boolean }) {

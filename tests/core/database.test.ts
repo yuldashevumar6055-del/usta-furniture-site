@@ -10,16 +10,25 @@ import { listAudit } from "../../apps/api/src/audit.ts";
 const throwsMsg = async (fn: () => unknown | Promise<unknown>, re: RegExp) => assert.rejects(async () => { await fn(); }, (e: Error) => re.test(e.message));
 
 test("all migrations apply cleanly to an empty database, in order", () => {
-  const raw = openRaw(); assert.deepEqual(applyMigrations(raw), ["0001_core.sql", "0002_images.sql", "0003_inquiries.sql", "0004_ops.sql", "0005_inquiry_rate_limits.sql", "0006_seed_categories.sql"]);
+  const raw = openRaw(); assert.deepEqual(applyMigrations(raw), ["0001_core.sql", "0002_images.sql", "0003_inquiries.sql", "0004_ops.sql", "0005_inquiry_rate_limits.sql", "0006_seed_categories.sql", "0007_seed_doors_stairs.sql"]);
 });
 test("migration 0006 seeds the seven site categories with Uzbek and Russian names, and is safe to re-apply", () => {
   const raw = openRaw(); applyMigrations(raw);
   const slugs = raw.prepare("SELECT slug FROM categories ORDER BY sort_order").all().map((r) => (r as { slug: string }).slug);
-  assert.deepEqual(slugs, ["kitchens", "storage", "bedrooms", "living", "bathrooms", "workspaces", "hallways"]);
-  assert.equal((raw.prepare("SELECT COUNT(*) AS n FROM category_translations").get() as { n: number }).n, 14);
+  assert.deepEqual(slugs.slice(0, 7), ["kitchens", "storage", "bedrooms", "living", "bathrooms", "workspaces", "hallways"]);
+  assert.equal((raw.prepare("SELECT COUNT(*) AS n FROM category_translations WHERE category_id <= 7").get() as { n: number }).n, 14);
   raw.prepare("UPDATE category_translations SET name = 'Owner edit' WHERE category_id = 1 AND locale = 'uz'").run();
   raw.exec(readFileSync(join(MIGRATIONS_DIR, "0006_seed_categories.sql"), "utf8"));
   assert.equal((raw.prepare("SELECT name FROM category_translations WHERE category_id = 1 AND locale = 'uz'").get() as { name: string }).name, "Owner edit", "re-applying never overwrites the owner's edits");
+});
+test("migration 0007 adds doors and stairs with Uzbek and Russian names, and is safe to re-apply", () => {
+  const raw = openRaw(); applyMigrations(raw);
+  const slugs = raw.prepare("SELECT slug FROM categories ORDER BY sort_order").all().map((r) => (r as { slug: string }).slug);
+  assert.deepEqual(slugs.slice(7), ["doors", "stairs"]);
+  assert.equal((raw.prepare("SELECT COUNT(*) AS n FROM category_translations").get() as { n: number }).n, 18);
+  raw.prepare("UPDATE category_translations SET name = 'Owner edit' WHERE category_id = 8 AND locale = 'ru'").run();
+  raw.exec(readFileSync(join(MIGRATIONS_DIR, "0007_seed_doors_stairs.sql"), "utf8"));
+  assert.equal((raw.prepare("SELECT name FROM category_translations WHERE category_id = 8 AND locale = 'ru'").get() as { name: string }).name, "Owner edit");
 });
 test("languages are data: uz and ru are seeded and a third language needs no schema change", async () => {
   const { db } = freshDb(); const clock = fakeClock(); await seedCategory(db, clock);

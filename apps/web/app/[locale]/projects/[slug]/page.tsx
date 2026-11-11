@@ -42,21 +42,15 @@ export default async function ProjectPage({ params }: { params: Promise<{ locale
             <h1>{project.title[locale]}</h1>
           </div>
           <div className="detail-gallery">
-            {project.photos.map((photo) => (
-              <figure className="detail-figure" key={photo.id}>
-                <div className="detail-visual">
-                  <Image className="project-photo" src={photo.src} alt={photo.alt[locale]} fill sizes="(max-width: 760px) 100vw, 92vw" priority />
-                  <span className="concept-tag">{t.demoTag}</span>
-                </div>
-                <figcaption className="photo-credit">
-                  {t.photoSource}: {photo.author} · <Link href={photo.sourceUrl} target="_blank" rel="noreferrer">Pexels</Link>
-                </figcaption>
+            {project.photos.map((photo, index) => (
+              <figure className={index === 0 ? "detail-figure is-lead" : "detail-figure"} key={photo.id}>
+                <Image className="detail-photo" src={photo.src} alt={photo.alt[locale]} width={photo.width} height={photo.height}
+                  sizes={index === 0 ? "(max-width: 760px) 100vw, 92vw" : "(max-width: 760px) 100vw, 46vw"} priority={index === 0} />
               </figure>
             ))}
           </div>
           <div className="detail-body">
             <div className="detail-description"><p className="eyebrow"><span />{t.details}</p><p>{project.description[locale]}</p></div>
-            <p className="detail-demo-note">{t.demoNotice}</p>
           </div>
           <section className="detail-cta">
             <div><p className="eyebrow eyebrow-light"><span />{t.contactLabel}</p><h2>{t.projectCta}</h2></div>

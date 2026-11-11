@@ -8,11 +8,13 @@ npm run web:typecheck
 npm run web:build
 ```
 
-The site is available at `/uz` and `/ru`; `/` redirects to Uzbek. The catalog,
-project details, translations, and illustrations currently use fictional sample
-content. The illustrations are concepts, not photographs or completed client
-work. Replace these with approved project information and private originals
-before launch; publish only separately prepared public images.
+The site is available at `/uz` and `/ru`; `/` redirects to the remembered or
+browser language (Uzbek by default). The catalog shows the workshop's real
+projects (`lib/content.ts`). Photos in `public/images/projects` are public copies
+of the owner's phone photos: re-encoded to WebP (max 2000 px) with all metadata
+removed. The originals are not stored in this repository. Project titles and
+descriptions were written from what each photo shows and should be checked by
+the owner.
 
 Optional public contact links can be configured at build/dev time:
 

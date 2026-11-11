@@ -20,7 +20,6 @@ export function SiteFooter({ locale }: { locale: Locale }) {
       <div className="footer-bottom">
         <span>© {new Date().getFullYear()} USTA</span>
         <span>{t.footerLocation}</span>
-        <span className="demo-disclaimer">{t.demoNotice}</span>
       </div>
     </footer>
   );

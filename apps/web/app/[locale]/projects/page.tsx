@@ -31,7 +31,6 @@ export default async function ProjectsPage({ params, searchParams }: { params: P
           <p className="eyebrow"><span />{t.nav.projects}</p>
           <h1>{t.projectsTitle}</h1>
           <p className="catalog-lead">{t.projectsIntro}</p>
-          <p className="demo-notice catalog-demo-notice">{t.demoNotice}</p>
         </div>
         <ProjectFilter locale={locale} projects={projects} initialCategory={initialCategory} />
       </main>

@@ -38,11 +38,8 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
                 </article>
               ))}
             </div>
-            <p className="concept-note">{t.demoTag}</p>
           </div>
         </section>
-
-        <p className="demo-notice page-width">{t.demoNotice}</p>
 
         <section className="intro-section page-width" id="about">
           <p className="eyebrow">{t.introLabel}</p>

@@ -1,7 +1,7 @@
-import demoPhotoSources from "./demo-photo-sources.json";
+import photoSizes from "./project-photos.json";
 
 export type Locale = "uz" | "ru";
-export type CategoryId = "kitchens" | "storage" | "bedrooms" | "living" | "bathrooms" | "workspaces" | "hallways";
+export type CategoryId = "kitchens" | "storage" | "bedrooms" | "living" | "doors" | "stairs";
 
 export interface Category {
   id: CategoryId;
@@ -11,14 +11,9 @@ export interface Category {
 
 export interface ProjectPhoto {
   id: string;
-  file: string;
-  title: string;
-  author: string;
-  sourceUrl: string;
-  originalUrl: string;
-  license: string;
-  licenseUrl: string;
   src: string;
+  width: number;
+  height: number;
   alt: Record<Locale, string>;
 }
 
@@ -32,142 +27,142 @@ export interface Project {
   featured?: boolean;
 }
 
-function demoPhoto(id: string, alt: Record<Locale, string>): ProjectPhoto {
-  const source = demoPhotoSources.find((item) => item.id === id);
-  if (!source) throw new Error(`Missing demo photo source metadata for ${id}`);
-  return { ...source, src: `/images/demo/${source.file}`, alt };
+// Real workshop photos (phone originals are kept outside the repository). The public copies in
+// /public/images/projects are re-encoded WebP (max 2000 px) with all metadata removed.
+const sizes = photoSizes as Record<string, { width: number; height: number }>;
+
+function photos(ids: string[], alt: Record<Locale, string>): ProjectPhoto[] {
+  return ids.map((id, index) => {
+    const size = sizes[id];
+    if (!size) throw new Error(`Missing size for photo ${id}`);
+    const suffix = index > 0 ? ` (${index + 1})` : "";
+    return { id, src: `/images/projects/${id}.webp`, width: size.width, height: size.height, alt: { uz: alt.uz + suffix, ru: alt.ru + suffix } };
+  });
 }
 
 export const categories: Category[] = [
   { id: "kitchens", title: { uz: "Oshxonalar", ru: "Кухни" }, short: { uz: "Oshxona", ru: "Кухня" } },
   { id: "storage", title: { uz: "Shkaflar", ru: "Шкафы" }, short: { uz: "Shkaf", ru: "Шкаф" } },
-  { id: "bedrooms", title: { uz: "Yotoqxona", ru: "Спальни" }, short: { uz: "Yotoqxona", ru: "Спальня" } },
-  { id: "living", title: { uz: "Mehmonxona", ru: "Гостиные" }, short: { uz: "Mehmonxona", ru: "Гостиная" } },
-  { id: "bathrooms", title: { uz: "Hammomlar", ru: "Ванные" }, short: { uz: "Hammom", ru: "Ванная" } },
-  { id: "workspaces", title: { uz: "Ish joylari", ru: "Рабочие зоны" }, short: { uz: "Ish joyi", ru: "Рабочая зона" } },
-  { id: "hallways", title: { uz: "Dahliz", ru: "Прихожие" }, short: { uz: "Dahliz", ru: "Прихожая" } },
+  { id: "bedrooms", title: { uz: "Yotoqxonalar", ru: "Спальни" }, short: { uz: "Yotoqxona", ru: "Спальня" } },
+  { id: "living", title: { uz: "Mehmonxonalar", ru: "Гостиные" }, short: { uz: "Mehmonxona", ru: "Гостиная" } },
+  { id: "doors", title: { uz: "Eshiklar", ru: "Двери" }, short: { uz: "Eshik", ru: "Двери" } },
+  { id: "stairs", title: { uz: "Zinapoyalar", ru: "Лестницы" }, short: { uz: "Zinapoya", ru: "Лестница" } },
 ];
 
 export const projects: Project[] = [
   {
-    id: "kitchen-dining", slug: "light-oak-kitchen", category: "kitchens", featured: true,
-    title: { uz: "Ovqatlanish zonali oshxona", ru: "Кухня с обеденной зоной" },
-    description: { uz: "Oshxona mebeli va dumaloq stol bir makonda uyg‘unlashgan.", ru: "Кухонная мебель и круглый стол объединены в одном пространстве." },
-    photos: [demoPhoto("7166645", { uz: "Oshxona mebeli va dumaloq ovqatlanish stoli", ru: "Кухонная мебель и круглый обеденный стол" })],
+    id: "living-room-wall-panels", slug: "living-room-wall-panels", category: "living", featured: true,
+    title: { uz: "Devor panelli mehmonxona", ru: "Гостиная с настенными панелями" },
+    description: { uz: "Mehmonxona devori yog‘och ohangli panellar, ikkita shisha vitrina va oq qolipli panellar bilan bezatilgan.", ru: "Стена гостиной оформлена панелями в тёплом древесном тоне, двумя стеклянными витринами и белыми панелями с молдингами." },
+    photos: photos(["38866", "38867", "38868", "38865"], { uz: "Devor panellari va vitrinalari bor mehmonxona", ru: "Гостиная с настенными панелями и витринами" }),
   },
   {
-    id: "kitchen-counter", slug: "graphite-kitchen-island", category: "kitchens",
-    title: { uz: "Yog‘och ohangli oshxona", ru: "Кухня с деревянными акцентами" },
-    description: { uz: "Oshxona interyeri yog‘och fasadlar va to‘q rangli detallar bilan.", ru: "Кухонный интерьер с деревянными фасадами и тёмными деталями." },
-    photos: [demoPhoto("7045356", { uz: "Yog‘och fasadli zamonaviy oshxona", ru: "Современная кухня с деревянными фасадами" })],
+    id: "tv-wall-marble", slug: "tv-wall-marble-pattern", category: "living", featured: true,
+    title: { uz: "Marmar naqshli TV devori", ru: "ТВ-стена с мраморным узором" },
+    description: { uz: "Qora marmar naqshli markaziy panel, oq qolipli panellar va devorga osilgan oq tumba.", ru: "Центральная панель с чёрным мраморным узором, белые панели с молдингами и подвесная белая тумба." },
+    photos: photos(["38864", "38859", "38863", "38862", "38861", "38860", "38858", "38857"], { uz: "Marmar naqshli panel va osma tumbali TV devori", ru: "ТВ-стена с мраморной панелью и подвесной тумбой" }),
   },
   {
-    id: "kitchen-wood-table", slug: "compact-corner-kitchen", category: "kitchens",
-    title: { uz: "Yog‘och stol bilan oshxona", ru: "Кухня с деревянным столом" },
-    description: { uz: "Yog‘och stol va sodda yoritish bilan zamonaviy oshxona ko‘rinishi.", ru: "Современный кухонный интерьер с деревянным столом и лаконичным освещением." },
-    photos: [demoPhoto("7195739", { uz: "Yog‘och stolli zamonaviy oshxona", ru: "Современная кухня с деревянным столом" })],
+    id: "staircase-black-gold", slug: "staircase-black-gold-railing", category: "stairs", featured: true,
+    title: { uz: "Qora-oltin rangli panjarali zinapoya", ru: "Лестница с чёрно-золотыми перилами" },
+    description: { uz: "Ikki rangli pog‘onali zinapoya, qora tayanchlar va oltin rangli bezakli panjara.", ru: "Лестница с двухцветными ступенями, чёрными столбами и декоративным ограждением золотого цвета." },
+    photos: photos(["38873", "38874", "38882"], { uz: "Qora-oltin rangli panjarali zinapoya", ru: "Лестница с чёрно-золотыми перилами" }),
   },
   {
-    id: "open-closet", slug: "bedroom-wardrobe", category: "storage", featured: true,
-    title: { uz: "Ochiq garderob", ru: "Открытая гардеробная" },
-    description: { uz: "Yorug‘ va keng garderobda ochiq javonlar ko‘rinadi.", ru: "В светлой просторной гардеробной видны открытые системы хранения." },
-    photos: [demoPhoto("7587738", { uz: "Yorug‘ ochiq javonli garderob", ru: "Светлая гардеробная с открытыми полками" })],
+    id: "large-living-room", slug: "large-living-room", category: "living",
+    title: { uz: "Keng mehmonxona", ru: "Просторная гостиная" },
+    description: { uz: "Keng mehmonxona: devor bo‘ylab shisha eshikli shkaf, TV zonasi va oq devor panellari.", ru: "Просторная гостиная: шкаф со стеклянными дверцами вдоль стены, ТВ-зона и белые стеновые панели." },
+    photos: photos(["38875", "38878", "38877", "38876"], { uz: "Shisha shkaf va TV zonali keng mehmonxona", ru: "Просторная гостиная со стеклянным шкафом и ТВ-зоной" }),
   },
   {
-    id: "wardrobe-shoes", slug: "built-in-wardrobe", category: "storage",
-    title: { uz: "Oyoq kiyimlar uchun saqlash", ru: "Хранение обуви в гардеробной" },
-    description: { uz: "Ochiq shkaf ichida oyoq kiyimlarni tartibli joylashtirish.", ru: "Открытый шкаф с местом для аккуратного хранения обуви." },
-    photos: [demoPhoto("19846384", { uz: "Ochiq garderobdagi oyoq kiyim javonlari", ru: "Полки для обуви в открытой гардеробной" })],
+    id: "tv-zone-living", slug: "living-room-tv-zone", category: "living",
+    title: { uz: "TV zonali mehmonxona", ru: "Гостиная с ТВ-зоной" },
+    description: { uz: "Marmar naqshli TV paneli, osma tumba va oq qolipli devor panellari.", ru: "ТВ-панель с мраморным узором, подвесная тумба и белые стеновые панели с молдингами." },
+    photos: photos(["38870"], { uz: "Marmar naqshli TV paneli va osma tumba", ru: "ТВ-панель с мраморным узором и подвесной тумбой" }),
   },
   {
-    id: "bedroom-window", slug: "bed-and-nightstands", category: "bedrooms",
-    title: { uz: "Deraza yonidagi yotoqxona", ru: "Спальня у окна" },
-    description: { uz: "Kulrang to‘shak jihozlari va deraza yonidagi sokin yorug‘lik.", ru: "Серый текстиль и мягкий свет у окна создают спокойную атмосферу." },
-    photos: [demoPhoto("6903157", { uz: "Deraza yonidagi kulrang to‘shak jihozli yotoqxona", ru: "Спальня с серым текстилем у окна" })],
+    id: "living-room-sideboard", slug: "living-room-sideboard-showcase", category: "living",
+    title: { uz: "Vitrinali komod", ru: "Комод с витриной" },
+    description: { uz: "Oltin rangli hoshiyali uzun komod, shisha vitrina va to‘q rangli ikki tavaqali eshik.", ru: "Длинный комод с золотистой окантовкой, стеклянная витрина и тёмная двустворчатая дверь." },
+    photos: photos(["38840"], { uz: "Shisha vitrinali komod va ikki tavaqali eshik", ru: "Комод со стеклянной витриной и двустворчатая дверь" }),
   },
   {
-    id: "bedroom-lamps", slug: "bedroom-suite", category: "bedrooms",
-    title: { uz: "Yumshoq yorug‘likdagi yotoqxona", ru: "Спальня с мягким светом" },
-    description: { uz: "Yotoq atrofidagi chiroqlar xonaga iliq kayfiyat beradi.", ru: "Светильники у кровати добавляют интерьеру тёплое настроение." },
-    photos: [demoPhoto("6956842", { uz: "Yotoq atrofida yoritgichlari bo‘lgan yotoqxona", ru: "Спальня с освещением у кровати" })],
+    id: "classic-white-kitchen", slug: "classic-white-kitchen", category: "kitchens", featured: true,
+    title: { uz: "Klassik oq oshxona", ru: "Классическая белая кухня" },
+    description: { uz: "Ramkali fasadli oq oshxona, shisha eshikli yuqori shkaflar va o‘rnatiladigan texnika uchun joy.", ru: "Белая кухня с рамочными фасадами, верхними шкафами со стеклом и нишами под встроенную технику." },
+    photos: photos(["38843"], { uz: "Ramkali fasadli klassik oq oshxona", ru: "Классическая белая кухня с рамочными фасадами" }),
   },
   {
-    id: "living-room-soft", slug: "living-room-wall", category: "living", featured: true,
-    title: { uz: "Yorug‘ mehmonxona", ru: "Гостиная в светлых оттенках" },
-    description: { uz: "Katta deraza, yumshoq mebel va och ranglar bilan sokin makon.", ru: "Спокойное пространство с большим окном, мягкой мебелью и светлой палитрой." },
-    photos: [demoPhoto("29012619", { uz: "Katta deraza yonidagi och rangli yumshoq mebel", ru: "Светлая мягкая мебель у большого окна" })],
+    id: "beige-kitchen", slug: "beige-kitchen", category: "kitchens",
+    title: { uz: "Och sariq oshxona", ru: "Светло-жёлтая кухня" },
+    description: { uz: "Och sariq fasadli oshxona, to‘q rangli ish yuzasi hamda muzlatgich va kir yuvish mashinasi uchun joy.", ru: "Кухня со светло-жёлтыми фасадами, тёмной столешницей и местом под холодильник и стиральную машину." },
+    photos: photos(["38889"], { uz: "Och sariq fasadli oshxona", ru: "Кухня со светло-жёлтыми фасадами" }),
   },
   {
-    id: "living-room-tv", slug: "open-bookcase", category: "living",
-    title: { uz: "Mehmonxona TV zonasi", ru: "ТВ-зона в гостиной" },
-    description: { uz: "Devorga o‘rnatilgan televizor va divan bilan mehmonxona ko‘rinishi.", ru: "Гостиная с настенным телевизором и диваном." },
-    photos: [demoPhoto("7546648", { uz: "Devorga o‘rnatilgan televizor va divanli xona", ru: "Гостиная с настенным телевизором и диваном" })],
+    id: "wardrobe-bed-apartment", slug: "sliding-wardrobe-and-bed", category: "storage",
+    title: { uz: "Kupe shkaf va karavot", ru: "Шкаф-купе и кровать" },
+    description: { uz: "Ichki javonli kupe shkaf, yumshoq bosh qismli karavot va mehmonxona uchun burchak divan.", ru: "Шкаф-купе с внутренними полками, кровать с мягким изголовьем и угловой диван для гостиной." },
+    photos: photos(["38844", "38845", "38846"], { uz: "Kupe shkaf, karavot va burchak divan", ru: "Шкаф-купе, кровать и угловой диван" }),
   },
   {
-    id: "workspace-books", slug: "desk-and-shelves", category: "workspaces",
-    title: { uz: "Kitoblar bilan ish joyi", ru: "Рабочее место с книгами" },
-    description: { uz: "Yog‘och oyoqli oq stol ustida kitoblar va noutbuk.", ru: "На белом столе с деревянными ножками расположены книги и ноутбук." },
-    photos: [demoPhoto("36123565", { uz: "Kitoblar va noutbuk qo‘yilgan ish stoli", ru: "Рабочий стол с книгами и ноутбуком" })],
+    id: "green-bookcases", slug: "green-bookcases-with-arch", category: "storage",
+    title: { uz: "Ravoqli yashil kitob javonlari", ru: "Зелёные книжные шкафы с аркой" },
+    description: { uz: "Yashil rangli o‘rnatilgan kitob javonlari, o‘rtada naqshli ravoq va yoritilgan tokchalar.", ru: "Встроенные книжные шкафы зелёного цвета с резной аркой посередине и подсвеченными полками." },
+    photos: photos(["38872", "38871"], { uz: "Ravoqli yashil o‘rnatilgan kitob javonlari", ru: "Зелёные встроенные книжные шкафы с аркой" }),
   },
   {
-    id: "workspace-window", slug: "reception-counter", category: "workspaces",
-    title: { uz: "Deraza yonidagi ish joyi", ru: "Рабочее место у окна" },
-    description: { uz: "Yorug‘ deraza yonida joylashgan ixcham uy ofisi.", ru: "Компактное домашнее рабочее место у светлого окна." },
-    photos: [demoPhoto("15062127", { uz: "Deraza yonidagi uy ofisi", ru: "Домашний кабинет у окна" })],
+    id: "bedroom-wood-wardrobes", slug: "bedroom-wood-wardrobes", category: "bedrooms", featured: true,
+    title: { uz: "Yog‘och shkafli yotoqxona", ru: "Спальня с деревянными шкафами" },
+    description: { uz: "Butun devor bo‘ylab yog‘och ohangli shkaflar, devor panellari va oltin rangli tutqichlar.", ru: "Шкафы в древесном тоне во всю стену, стеновые панели и золотистые ручки." },
+    photos: photos(["38869"], { uz: "Devor bo‘ylab yog‘och shkaflar o‘rnatilgan yotoqxona", ru: "Спальня со шкафами во всю стену" }),
   },
   {
-    id: "hallway-open", slug: "entryway-storage", category: "hallways",
-    title: { uz: "Keng zamonaviy dahliz", ru: "Просторная современная прихожая" },
-    description: { uz: "Ko‘zgu va zamonaviy mebel bilan bezatilgan dahliz.", ru: "Прихожая с зеркалом и современной мебелью." },
-    photos: [demoPhoto("6934176", { uz: "Ko‘zgu va mebelli zamonaviy dahliz", ru: "Современная прихожая с зеркалом и мебелью" })],
+    id: "bedroom-wall-panels", slug: "bedroom-wall-panels", category: "bedrooms",
+    title: { uz: "Devor panelli yotoqxona", ru: "Спальня со стеновыми панелями" },
+    description: { uz: "Och kulrang devor panellari va yog‘och ohangli o‘rnatilgan shkaf.", ru: "Светло-серые стеновые панели и встроенный шкаф в древесном тоне." },
+    photos: photos(["38880"], { uz: "Kulrang devor panellari va yog‘och shkafli yotoqxona", ru: "Спальня с серыми панелями и деревянным шкафом" }),
   },
   {
-    id: "bathroom-minimal", slug: "minimal-bathroom", category: "bathrooms",
-    title: { uz: "Minimal uslubdagi hammom", ru: "Минималистичная ванная" },
-    description: { uz: "Ko‘k plitkalar, shisha dush va oq rakovina bilan yorug‘ hammom.", ru: "Светлая ванная с голубой плиткой, стеклянной душевой и белой раковиной." },
-    photos: [demoPhoto("12870169", { uz: "Ko‘k plitkali yorug‘ hammom", ru: "Светлая ванная с голубой плиткой" })],
+    id: "green-room-wardrobe-desk", slug: "room-with-wardrobe-and-desk", category: "bedrooms",
+    title: { uz: "Shkaf va ish stolli xona", ru: "Комната со шкафом и рабочим столом" },
+    description: { uz: "Ochiq javonli shkaf, yashil devor panellari hamda osma tokchali ish stoli.", ru: "Шкаф с открытыми полками, зелёные стеновые панели и рабочий стол с навесными полками." },
+    photos: photos(["38879", "38881"], { uz: "Shkaf va ish stoli bor xona", ru: "Комната со шкафом и рабочим столом" }),
   },
   {
-    id: "bathroom-brick", slug: "brick-bathroom", category: "bathrooms",
-    title: { uz: "G‘isht devorli hammom", ru: "Ванная с кирпичной стеной" },
-    description: { uz: "G‘isht devori fonida vintage uslubidagi rakovina ko‘rinishi.", ru: "Винтажная раковина на фоне стены из кирпича." },
-    photos: [demoPhoto("29887333", { uz: "G‘isht devori va rakovinaga ega hammom", ru: "Ванная с кирпичной стеной и раковиной" })],
+    id: "white-bedroom-wardrobe", slug: "white-bedroom-mirror-wardrobe", category: "bedrooms",
+    title: { uz: "Oynali oq shkafli yotoqxona", ru: "Спальня с белым зеркальным шкафом" },
+    description: { uz: "Oynali eshikli oq shkaf, karavotlar va tumbalar bitta oq to‘plamda.", ru: "Белый шкаф с зеркальными дверцами, кровати и тумбы в одном белом гарнитуре." },
+    photos: photos(["38849", "38848"], { uz: "Oynali oq shkaf va karavotli yotoqxona", ru: "Спальня с белым зеркальным шкафом и кроватями" }),
   },
   {
-    id: "hallway-apartment", slug: "modern-apartment-hallway", category: "hallways",
-    title: { uz: "Zamonaviy kirish hududi", ru: "Современная входная зона" },
-    description: { uz: "Qora eshik va sodda bezakli zamonaviy kirish hududi.", ru: "Современная входная зона с чёрной дверью и лаконичным декором." },
-    photos: [demoPhoto("17240673", { uz: "Qora eshikli zamonaviy kirish hududi", ru: "Современная входная зона с чёрной дверью" })],
+    id: "classic-white-doors", slug: "classic-white-doors", category: "doors", featured: true,
+    title: { uz: "Klassik oq eshiklar", ru: "Классические белые двери" },
+    description: { uz: "Panelli oq eshiklar: bir va ikki tavaqali, shishali variant, oltin rangli tutqichlar.", ru: "Белые филёнчатые двери: одностворчатые, двустворчатые и со стеклом, с золотистой фурнитурой." },
+    photos: photos(["38853", "38851", "38852", "38854", "38855", "38856"], { uz: "Oltin tutqichli klassik oq eshiklar", ru: "Классические белые двери с золотистыми ручками" }),
   },
   {
-    id: "closet-white-cabinet", slug: "white-closet-cabinet", category: "storage",
-    title: { uz: "Oq javonli garderob", ru: "Гардеробная с белыми шкафами" },
-    description: { uz: "Oq javonlar va yorug‘ yoritish bilan garderob interyeri.", ru: "Интерьер гардеробной с белыми шкафами и ярким освещением." },
-    photos: [demoPhoto("7587776", { uz: "Oq javonli va yorug‘ yoritilgan garderob", ru: "Гардеробная с белыми шкафами и ярким светом" })],
+    id: "double-white-doors", slug: "double-white-doors", category: "doors",
+    title: { uz: "Ikki tavaqali oq eshiklar", ru: "Белые двустворчатые двери" },
+    description: { uz: "Baland ikki tavaqali va bir tavaqali oq eshiklar, shu jumladan dekorativ shishali eshik.", ru: "Высокие двустворчатые и одностворчатые белые двери, в том числе дверь с декоративным стеклом." },
+    photos: photos(["38883", "38884", "38885", "38886", "38887", "38888"], { uz: "Ikki tavaqali va shishali oq eshiklar", ru: "Белые двустворчатые двери и дверь со стеклом" }),
   },
   {
-    id: "bedroom-chair", slug: "bedroom-with-chair", category: "bedrooms",
-    title: { uz: "Kresloli yotoqxona", ru: "Спальня с креслом" },
-    description: { uz: "Krovat va kreslo joylashgan sokin yotoqxona interyeri.", ru: "Спокойный интерьер спальни с кроватью и креслом." },
-    photos: [demoPhoto("6782479", { uz: "Krovat va kresloli yotoqxona", ru: "Спальня с кроватью и креслом" })],
+    id: "staircase-gold-railing", slug: "staircase-gold-railing", category: "stairs",
+    title: { uz: "Oltin rangli panjarali zinapoya", ru: "Лестница с золотистыми перилами" },
+    description: { uz: "To‘q va oq pog‘onali zinapoya, oltin rangli metall panjara bilan.", ru: "Лестница с тёмными и белыми ступенями и металлическим ограждением золотого цвета." },
+    photos: photos(["38850"], { uz: "Oltin rangli panjarali zinapoya", ru: "Лестница с золотистым ограждением" }),
   },
   {
-    id: "living-room-tv-sofa", slug: "living-room-sofa-tv", category: "living",
-    title: { uz: "Divan va TV zonali mehmonxona", ru: "Гостиная с диваном и ТВ-зоной" },
-    description: { uz: "Kulrang divan va devorga o‘rnatilgan televizor bilan mehmonxona.", ru: "Гостиная с серым диваном и телевизором на стене." },
-    photos: [demoPhoto("6980724", { uz: "Kulrang divan va devordagi televizor", ru: "Серый диван и телевизор на стене" })],
+    id: "white-staircase-door", slug: "white-staircase-and-door", category: "stairs",
+    title: { uz: "Oq zinapoya va eshik", ru: "Белая лестница и дверь" },
+    description: { uz: "Yog‘och pog‘onali oq zinapoya va klassik oq eshik.", ru: "Белая лестница с деревянными ступенями и классическая белая дверь." },
+    photos: photos(["38842", "38841"], { uz: "Yog‘och pog‘onali oq zinapoya va eshik", ru: "Белая лестница с деревянными ступенями и дверь" }),
   },
   {
-    id: "workspace-wooden-table", slug: "wooden-desk-library", category: "workspaces",
-    title: { uz: "Kitob javonli yog‘och stol", ru: "Деревянный стол и книжные полки" },
-    description: { uz: "Kitob javonlari va chiroqli yog‘och ish stoli.", ru: "Деревянный рабочий стол с лампой и книжными полками." },
-    photos: [demoPhoto("6265942", { uz: "Kitob javonlari oldidagi yog‘och stol va chiroq", ru: "Деревянный стол с лампой перед книжными полками" })],
-  },
-  {
-    id: "hallway-mirror", slug: "hallway-with-mirror", category: "hallways",
-    title: { uz: "Ko‘zguli kirish hududi", ru: "Прихожая с зеркалом" },
-    description: { uz: "Olti burchakli ko‘zgu va mebel bilan bezatilgan zamonaviy yo‘lak.", ru: "Современный коридор с мебелью и шестиугольным зеркалом." },
-    photos: [demoPhoto("7018377", { uz: "Olti burchakli ko‘zgu va mebelli yo‘lak", ru: "Коридор с шестиугольным зеркалом и мебелью" })],
+    id: "slatted-partition", slug: "slatted-partition", category: "stairs",
+    title: { uz: "Reykali to‘siq", ru: "Реечная перегородка" },
+    description: { uz: "Zinapoya yonidagi yog‘och reykali to‘siq: xonani ajratadi, lekin yorug‘likni o‘tkazadi.", ru: "Перегородка из деревянных реек у лестницы: разделяет пространство и пропускает свет." },
+    photos: photos(["38847"], { uz: "Zinapoya yonidagi yog‘och reykali to‘siq", ru: "Перегородка из деревянных реек у лестницы" }),
   },
 ];
 
@@ -181,9 +176,6 @@ export const copy = {
     heroTitle: "Makoningizga ilhom beruvchi mebel yaratamiz.",
     heroText: "Mukammal sifat. Sizga mos individual yechimlar.",
     viewProjects: "Loyihalarni ko‘rish", startProject: "Loyihani muhokama qilish",
-    demoTag: "Namoyish surati · USTA ishi emas",
-    demoNotice: "Namoyish loyihalari. Suratlar sayt ko‘rinishini namoyish qilish uchun ishlatilgan va USTA ishlarini anglatmaydi",
-    photoSource: "Foto manbasi",
     introLabel: "Ustaxona haqida", introTitle: "Yaxshi mebel — kundalik hayotning bir qismi.",
     introText: "Biz har bir buyurtmani xona o‘lchami, foydalanish odatlari va siz tanlagan materiallardan boshlaymiz. Natija — makonga tabiiy singadigan mebel.",
     categoriesLabel: "Yo‘nalishlar", categoriesTitle: "Har bir xona uchun yechim",
@@ -218,9 +210,6 @@ export const copy = {
     heroTitle: "Создаём мебель, которая вдохновляет.",
     heroText: "Премиальный дизайн. Безупречное качество. Индивидуальные решения для вашего пространства.",
     viewProjects: "Посмотреть проекты", startProject: "Обсудить проект",
-    demoTag: "Демо-фото · не работа USTA",
-    demoNotice: "Демонстрационные проекты. Фотографии представлены для визуализации сайта и не являются портфолио USTA",
-    photoSource: "Источник фото",
     introLabel: "О мастерской", introTitle: "Хорошая мебель — часть повседневной жизни.",
     introText: "Каждый заказ начинается с размеров помещения, ваших привычек и выбранных материалов. В результате мебель естественно становится частью пространства.",
     categoriesLabel: "Направления", categoriesTitle: "Решения для каждой комнаты",
