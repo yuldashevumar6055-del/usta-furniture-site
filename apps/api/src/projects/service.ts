@@ -79,7 +79,8 @@ export function unpublishProject(db: Db, clock: Clock, actor: Actor, id: string)
 
 /** Visitors only ever read this: the view re-checks translations and verified variants on every read. */
 export async function listPublic(db: Db, opts: { locale: string; categorySlug?: string; limit?: number; cursor?: { publishedAt: string; id: string } }) {
-  const limit = Math.min(opts.limit ?? 24, 60);
+  const requestedLimit = opts.limit ?? 24;
+  const limit = Number.isSafeInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 60) : 24;
   const where: string[] = ["t.locale = ?"]; const params: unknown[] = [opts.locale];
   if (opts.categorySlug) { where.push("c.slug = ?"); params.push(opts.categorySlug); }
   if (opts.cursor) { where.push("(p.published_at < ? OR (p.published_at = ? AND p.id < ?))"); params.push(opts.cursor.publishedAt, opts.cursor.publishedAt, opts.cursor.id); }

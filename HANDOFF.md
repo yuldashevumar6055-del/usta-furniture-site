@@ -129,6 +129,8 @@ furniture-site/
 │   │   ├── uploads/multipart.ts    resumable multipart sessions, completion, expiry, abort
 │   │   ├── uploads/validate.ts     format detection, metadata detection, lossless JPEG GPS removal
 │   │   ├── telegram/notify.ts      inquiry creation + Telegram outbox with leases, retries, duplicate prevention
+│   │   ├── telegram/rate-limit.ts  D1-backed public inquiry rate limit
+│   │   ├── http/body.ts            bounded streaming HTTP body readers
 │   │   ├── backup/backup.ts        DB export/restore, manifest, consistency check, per-original backup status
 │   │   └── jobs/                   EMPTY
 │   └── web/                        EMPTY (the Next.js site is not started)
@@ -139,7 +141,8 @@ furniture-site/
 │   ├── 0001_core.sql               locales (data-driven languages), categories, projects, translations
 │   ├── 0002_images.sql             images (3 statuses + CHECKs), variants, publishability view, publish guards
 │   ├── 0003_inquiries.sql          inquiries + Telegram outbox state
-│   └── 0004_ops.sql                audit log (append-only triggers), upload sessions/parts, verification jobs, settings, backup runs
+│   ├── 0004_ops.sql                audit log (append-only triggers), upload sessions/parts, verification jobs, settings, backup runs
+│   └── 0005_inquiry_rate_limits.sql short-lived public inquiry rate-limit buckets
 ├── scripts/
 │   └── check-secrets.mjs           secret scanner (also exercised by a test)
 ├── tests/
@@ -169,12 +172,12 @@ furniture-site/
 | Projects | `projects/service.ts` | Create/update/delete (30-day trash)/restore (returns unpublished)/publish with checks/unpublish/purge (public variants only; originals and DB rows kept)/public listing |
 | Audit | `audit.ts` | Append-only log written in the same atomic batch as each change; free-text content is never logged |
 | Auth | `auth/access.ts` | RS256 JWT verification (issuer, audience, expiry, not-before, key id, e-mail allow-list; rejects `none`/HS256); dev-token mode forbidden in production by startup checks |
-| Telegram/inquiries | `telegram/notify.ts` | Save-first inquiries with idempotency key and honeypot; outbox with lease claim, exponential backoff (30 s to 1 h), 429 `retry_after`, "blocked" state for bad token/chat, ambiguity flag for lost replies; token never stored |
+| Telegram/inquiries | `telegram/notify.ts`, `telegram/rate-limit.ts` | Save-first inquiries with idempotency key and honeypot; D1-backed limit of 10 new requests per Cloudflare client IP per 10-minute window; outbox with lease claim, exponential backoff (30 s to 1 h), 429 `retry_after`, "blocked" state for bad token/chat, ambiguity flag for lost replies; token never stored |
 | Backup/restore | `backup/backup.ts` | JSON database export, restore into an empty database (projects re-published only after variants exist), object manifest, consistency check (missing, size, hash, backup-missing, orphans), per-original copy and verification, restore of objects with SHA-256 checks |
 | Admin texts | `packages/shared/src/admin-messages.ts` | Uzbek (Latin, with oʻ gʻ and tutuq ʼ) and Russian texts; every backend error code mapped |
-| HTTP API | `apps/api/src/index.ts` | Public: `GET /health`, `POST /api/public/inquiries`, `GET /api/public/projects`. Admin (authenticated): projects, images, originals, multipart, variants, verify, audit |
+| HTTP API | `apps/api/src/index.ts`, `apps/api/src/http/body.ts` | Public: `GET /health`, `POST /api/public/inquiries`, `GET /api/public/projects`. Admin (authenticated): projects, images, originals, multipart, variants, verify, audit. JSON bodies and uploads are bounded and validated; list limits are finite; admin responses use `Cache-Control: no-store` |
 | Scheduled | `index.ts` `runScheduled` | Outbox retry, stale session expiry, audit queueing, trash purge |
-| Migrations | `migrations/*.sql` | Four migrations; run by the tests on an empty database |
+| Migrations | `migrations/*.sql` | Five migrations; run by the tests on an empty database |
 | Guardrails | `.claude/settings.json`, `scripts/check-secrets.mjs`, `wrangler.jsonc` | Local-only config, secret scanning, deny rules |
 
 ---
@@ -240,7 +243,7 @@ Per file: unit: `status` 11, `integrity` 5, `auth` 9, `i18n` 5. core: `database`
 | `core/telegram` | Real code, real SQL | `fetch` is a scripted fake (200, 429, 500, 401, network error, timeout); no Telegram call; token is fictional |
 | `static/config` | Reads the real project files; runs the real secret scanner | Nothing |
 
-HTTP routes in `apps/api/src/index.ts` and the adapters `adapters/d1.ts` and `adapters/r2.ts` are **not covered by any executed test** (the module was only checked to load).
+Selected HTTP routes in `apps/api/src/index.ts` are exercised through `createApp` and real `Request` objects by `tests/unit/http.test.ts`. The Workers entry, Cloudflare adapters, and real D1/R2 behavior remain untested.
 
 ---
 
@@ -255,10 +258,19 @@ HTTP routes in `apps/api/src/index.ts` and the adapters `adapters/d1.ts` and `ad
 * `drill:restore` references `scripts/restore-drill.ts`, which does not exist.
 * `dev` and `db:migrate:local` need Wrangler (not installed) and were never run; `dev` also expects a local fake Telegram server (`scripts/fake-telegram.mjs`, not written) at `http://localhost:8788`.
 
-### Security and robustness gaps (API layer is untested)
-* No request-body validation on admin routes (JSON is cast, not checked); PATCH passes the body to `updateProject` unchecked; an unknown locale or bad category would surface as HTTP 500.
-* **No CSRF protection** for cookie-based Access sessions (add an `Origin` check or a required custom header).
-* No rate limiting and no Turnstile on the public inquiry endpoint (honeypot only).
+### Security and robustness gaps
+* HTTP tests now cover bounded body reading, request validation, pagination, inquiry rate limiting/idempotency and generic admin errors, but do not cover every route or real Workers/D1/R2 behavior.
+* **CSRF remains unverified.** The application verifies `cf-access-jwt-assertion`; it does not read an Access cookie. The local-only `wrangler.jsonc` has no Access application or route configuration, so it cannot establish whether Access cookie-authenticated browser requests can reach bodyless admin POST actions. Do not rely on the current deployment model until the actual Access configuration and browser behavior are checked.
+* The public inquiry limit is per Cloudflare-provided `cf-connecting-ip`; it is not a distributed bot defense. A distributed attacker can use many source IPs, and Turnstile is still not implemented.
+
+### HTTP API hardening applied locally (Stage 1)
+* JSON bodies are streamed with actual byte counting; `Content-Length` is an early rejection hint only. Inquiry JSON is capped at 16 KiB, admin project JSON at 256 KiB, and image-registration/multipart-init JSON at 4 KiB. JSON endpoints require `application/json`, reject malformed JSON and non-object values, and validate allowed fields before calling services.
+* At most 10 project translations are accepted per request (at most 12 statements for project creation including the project and audit rows). Originals are capped at 100 MiB overall; single-request originals at 25 MiB; multipart parts at 16 MiB; public variants remain capped at 3 MiB. Existing image signature, metadata, checksum and multipart verification logic remains in place.
+* Public-project pagination is 1–60 (default 24); audit pagination is 1–200 (default 100). Invalid, repeated and unknown query parameters are rejected. Service functions also clamp invalid internal limits to bounded defaults.
+* New inquiry requests are limited to 10 per Cloudflare client IP per fixed 10-minute window using D1, with hashed identifiers retained for no more than 20 minutes. Existing request IDs remain idempotent; retries do not retrigger Telegram sends. This does not replace Turnstile or mitigate distributed sources.
+* Admin responses set `Cache-Control: no-store`; unexpected exceptions return generic responses. Background outbox failures are logged by error class only.
+
+Before deciding on CSRF enforcement, inspect the real Access application: verify that every admin API path is protected, determine how the browser's Access session cookie results in `cf-access-jwt-assertion` at the Worker, and test cross-site form POSTs against `/api/admin/projects/:id/{restore,publish,unpublish}` and `/api/admin/images/:id/{complete,verify}`. The app has no CORS/OPTIONS handler or Origin validation. If Access cookie-authenticated requests reach these endpoints, require and validate same-origin `Origin` (or an equally strong CSRF token) on every state-changing admin request, then test same-origin, cross-origin, absent and `null` Origin cases. JSON routes now reject form content types, but the bodyless POST actions remain relevant.
 * `index.ts` `build()` sets **no `dispatcher`**: in a real deployment "Verify now" and upload-completion jobs would stay `queued` forever (intentional until the verification infrastructure is decided).
 * No weekly D1 export or R2-to-second-location copy job exists yet; `runScheduled` does not call backup functions. `backupAllObjects` and `exportDatabase` are library functions only. Exporting a large D1 inside a Worker may exceed the free CPU limit.
 * `restoreDatabase` requires an empty target and uses the project's own JSON format; it is **not** the official D1 export. The owner also wants the official Wrangler D1 export documented as the primary disaster-recovery path (not written).
@@ -289,13 +301,13 @@ HTTP routes in `apps/api/src/index.ts` and the adapters `adapters/d1.ts` and `ad
 2. **Level 1b tests** (`tests/workers/`, `vitest.workers.config.ts`): not written. Must at least confirm R2 SHA-256 mismatch behaviour, D1 batch atomicity, multipart rules and migrations on workerd.
 3. **Level 2 manual test procedure** and **Level 3 on-disk restore drill** (`scripts/restore-drill.ts`, a disk-based object store for it).
 4. Scripts: `fake-telegram.mjs`, `seed-placeholder.mjs`, `verify-originals.mjs` (portable verifier runner), `backup-local.mjs`.
-5. **HTTP API tests** (auth required on admin routes, localized error messages, upload flows through HTTP, inquiry flow) and the two bug fixes above.
+5. **Complete HTTP API tests** (all route flows, localized error messages and upload flows through HTTP); current request-validation, pagination, rate-limit and response-hardening tests are partial. The two bug fixes above also remain.
 6. **Verification infrastructure for large files:** design and cost explanation for the owner (required **before** implementing), the runner, the dispatcher, the admin "Verify now" wiring.
 7. **Backups in production shape:** weekly automated D1 backup, second-location copy of originals, manual "Download backup" in admin, documented and **tested** restore of both D1 and R2, plus a weekly health check that alerts via Telegram.
 8. **Browser uploader:** WebP feature detection, multi-size generation, wake lock, retry/resume, per-file progress, large-photo handling, HEIC fallback, GPS removal for JPEG originals.
 9. **Admin UI** (mobile-first, UZ/RU, status badges for the three statuses, "Verify now", trash, audit view, settings for brand, contacts, texts, photo-metadata policy).
 10. **Public frontend in Next.js** (port of the prototype after the owner approves the design with real photos), `next-intl`, locale routing, hreflang, caching, structured data.
-11. Turnstile, rate limiting, CSRF protection, body validation.
+11. Turnstile and verified CSRF protection. Bounded HTTP bodies, basic schema validation, pagination bounds and per-IP inquiry rate limiting were added in Stage 1; CSRF remains pending Access configuration review.
 12. Settings screen so brand, contacts and map link are not hardcoded (a `settings` table exists, no code uses it).
 13. Production wiring that was deliberately **not** done: no deployment, no Cloudflare account, no domain, no real secrets.
 

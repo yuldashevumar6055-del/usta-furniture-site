@@ -11,3 +11,5 @@ backups/
 *.sqlite3
 .claude/settings.local.json
 coverage/
+.next/
+*.tsbuildinfo

@@ -10,6 +10,9 @@
     "test:level1b": "vitest run --config vitest.workers.config.ts",
     "drill:restore": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/restore-drill.ts",
     "check:secrets": "node scripts/check-secrets.mjs",
+    "web:dev": "npm --prefix apps/web run dev",
+    "web:build": "npm --prefix apps/web run build",
+    "web:typecheck": "npm --prefix apps/web run typecheck",
     "setup:cloudflare-tools": "npm install --save-dev wrangler vitest @cloudflare/vitest-pool-workers typescript @cloudflare/workers-types",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "dev": "wrangler dev --local"

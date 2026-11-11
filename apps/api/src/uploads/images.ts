@@ -4,7 +4,7 @@ import { auditStmt } from "../audit.ts";
 import { applyIntegrityEvent, canTransitionUpload } from "../../../../packages/shared/src/status.ts";
 import type { ImageState, UploadKind } from "../../../../packages/shared/src/status.ts";
 import { verifySingle } from "../integrity/rules.ts";
-import { checkPublicVariant, stripJpegGps } from "./validate.ts";
+import { checkPublicVariant, MAX_ORIGINAL_BYTES, MAX_SINGLE_UPLOAD_BYTES, stripJpegGps } from "./validate.ts";
 
 export interface ImageRow {
   id: string; project_id: string; original_name: string; original_key: string | null; original_size: number; original_sha256: string;
@@ -18,6 +18,8 @@ export const originalKey = (r: Pick<ImageRow, "project_id" | "id" | "original_sh
 export type Outcome = { ok: true } | { ok: false; reason: string };
 
 export function registerImage(db: Db, clock: Clock, actor: Actor, i: { id: string; projectId: string; name: string; size: number; sha256: string; kind: UploadKind; position?: number }) {
+  if (!Number.isSafeInteger(i.size) || i.size < 1 || i.size > MAX_ORIGINAL_BYTES) throw new Error("invalid_image_size");
+  if (i.kind === "single" && i.size > MAX_SINGLE_UPLOAD_BYTES) throw new Error("invalid_single_upload_size");
   return db.batch([
     { sql: "INSERT INTO images (id, project_id, position, original_name, original_size, original_sha256, upload_kind, created_at) VALUES (?,?,?,?,?,?,?,?)",
       params: [i.id, i.projectId, i.position ?? 0, i.name, i.size, i.sha256.toLowerCase(), i.kind, iso(clock)] },

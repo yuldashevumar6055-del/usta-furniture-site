@@ -15,15 +15,25 @@ export function validateInquiry(i: InquiryInput): string[] {
   return e;
 }
 
+export async function findInquiryByRequestId(db: Db, clientRequestId: string): Promise<string | null> {
+  const existing = await db.first<{ id: string }>("SELECT id FROM inquiries WHERE client_request_id = ?", [clientRequestId]);
+  return existing?.id ?? null;
+}
+
 /** Saves FIRST. Telegram is never called from here, so a Telegram outage can never lose an inquiry. */
 export async function createInquiry(db: Db, clock: Clock, input: InquiryInput, newId: () => string): Promise<InquiryResult> {
   if (input.website) return { ok: true, id: "discarded", duplicate: false, discarded: true }; // honeypot field filled by bots: pretend success, store nothing
   const errors = validateInquiry(input); if (errors.length) return { ok: false, errors };
-  const existing = await db.first<{ id: string }>("SELECT id FROM inquiries WHERE client_request_id = ?", [input.clientRequestId]);
-  if (existing) return { ok: true, id: existing.id, duplicate: true };
+  const existing = await findInquiryByRequestId(db, input.clientRequestId!);
+  if (existing) return { ok: true, id: existing, duplicate: true };
   const id = newId(); const now = iso(clock);
-  await db.run("INSERT INTO inquiries (id, client_request_id, created_at, name, phone, message, lang, project_id, notify_next_at) VALUES (?,?,?,?,?,?,?,?,?)",
+  const inserted = await db.run("INSERT INTO inquiries (id, client_request_id, created_at, name, phone, message, lang, project_id, notify_next_at) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(client_request_id) DO NOTHING",
     [id, input.clientRequestId, now, input.name!.trim(), input.phone!.trim(), input.message!.trim(), input.lang, input.projectId ?? null, now]);
+  if (inserted.changes === 0) {
+    const duplicate = await findInquiryByRequestId(db, input.clientRequestId!);
+    if (duplicate) return { ok: true, id: duplicate, duplicate: true };
+    throw new Error("inquiry_idempotency_state_invalid");
+  }
   return { ok: true, id, duplicate: false };
 }
 

@@ -17,5 +17,5 @@ export function auditStmt(clock: Clock, actor: Actor, action: string, entityType
 }
 export async function listAudit(db: Db, limit = 100) {
   return db.all<{ id: number; at: string; actor: string; action: string; entity_type: string; entity_id: string | null; details: string }>(
-    "SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", [limit]);
+    "SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", [Number.isSafeInteger(limit) && limit > 0 ? Math.min(limit, 200) : 100]);
 }

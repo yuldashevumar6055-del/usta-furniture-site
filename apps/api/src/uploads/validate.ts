@@ -1,5 +1,8 @@
 // Validation and metadata handling for image bytes. Pure functions, no I/O.
 export const MAX_VARIANT_BYTES = 3 * 1024 * 1024;
+export const MAX_SINGLE_UPLOAD_BYTES = 25 * 1024 * 1024;
+export const MAX_ORIGINAL_BYTES = 100 * 1024 * 1024;
+export const MAX_MULTIPART_PART_BYTES = 16 * 1024 * 1024;
 export type Format = "jpeg" | "webp";
 
 export function detectFormat(b: Uint8Array): Format | null {

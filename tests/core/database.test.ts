@@ -7,8 +7,8 @@ import { listAudit } from "../../apps/api/src/audit.ts";
 
 const throwsMsg = async (fn: () => unknown | Promise<unknown>, re: RegExp) => assert.rejects(async () => { await fn(); }, (e: Error) => re.test(e.message));
 
-test("all four migrations apply cleanly to an empty database, in order", () => {
-  const raw = openRaw(); assert.deepEqual(applyMigrations(raw), ["0001_core.sql", "0002_images.sql", "0003_inquiries.sql", "0004_ops.sql"]);
+test("all five migrations apply cleanly to an empty database, in order", () => {
+  const raw = openRaw(); assert.deepEqual(applyMigrations(raw), ["0001_core.sql", "0002_images.sql", "0003_inquiries.sql", "0004_ops.sql", "0005_inquiry_rate_limits.sql"]);
 });
 test("languages are data: uz and ru are seeded and a third language needs no schema change", async () => {
   const { db } = freshDb(); const clock = fakeClock(); await seedCategory(db, clock);
