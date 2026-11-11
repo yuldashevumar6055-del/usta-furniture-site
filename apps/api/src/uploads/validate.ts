@@ -55,7 +55,19 @@ export function checkPublicVariant(b: Uint8Array): VariantCheck {
  * Limitation: GPS stored in XMP, or in non-JPEG containers (HEIC), is NOT handled here (reported via xmpGps).
  */
 export function stripJpegGps(input: Uint8Array): { bytes: Uint8Array; gpsFound: boolean; xmpGps: boolean } {
-  const b = input.slice();
+  return scanJpegGps(input.slice(), true);
+}
+
+/**
+ * Read-only GPS check: same parser as stripJpegGps but without copying the file.
+ * Used on upload, where a 25 MB original must not be duplicated in the Worker's 128 MB memory.
+ */
+export function jpegHasGps(input: Uint8Array): { gpsFound: boolean; xmpGps: boolean } {
+  const { gpsFound, xmpGps } = scanJpegGps(input, false);
+  return { gpsFound, xmpGps };
+}
+
+function scanJpegGps(b: Uint8Array, strip: boolean): { bytes: Uint8Array; gpsFound: boolean; xmpGps: boolean } {
   let gpsFound = false; let xmpGps = false;
   if (detectFormat(b) !== "jpeg") return { bytes: b, gpsFound, xmpGps };
   let p = 2;
@@ -71,12 +83,12 @@ export function stripJpegGps(input: Uint8Array): { bytes: Uint8Array; gpsFound: 
         const e = ifd0 + 2 + i * 12;
         if (u16(e) === 0x8825) { // GPSInfo pointer
           const gps = t + u32(e + 8); const cnt = u16(gps);
-          b.fill(0, gps, gps + 2 + cnt * 12 + 4); // count, entries and next-IFD offset -> an empty IFD
+          if (strip) b.fill(0, gps, gps + 2 + cnt * 12 + 4); // count, entries and next-IFD offset -> an empty IFD
           gpsFound = cnt > 0;
         }
       }
     } else if (marker === 0xe1 && ascii(b, start, start + 28).startsWith("http://ns.adobe.com/xap/1.0/")) {
-      const x = new TextDecoder("latin1").decode(b.slice(start, start + len - 2));
+      const x = new TextDecoder("latin1").decode(b.subarray(start, start + len - 2));
       if (/GPSLatitude|GPSLongitude/.test(x)) xmpGps = true;
     }
     p += 2 + len;

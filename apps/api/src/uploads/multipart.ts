@@ -4,7 +4,7 @@ import { auditStmt } from "../audit.ts";
 import { MIN_PART_SIZE, verifyMultipartTransport } from "../integrity/rules.ts";
 import { getImage, originalKey } from "./images.ts";
 import type { Outcome } from "./images.ts";
-import { MAX_MULTIPART_PART_BYTES, MAX_ORIGINAL_BYTES, stripJpegGps } from "./validate.ts";
+import { jpegHasGps, MAX_MULTIPART_PART_BYTES, MAX_ORIGINAL_BYTES } from "./validate.ts";
 
 export const DEFAULT_PART_SIZE = 8 * 1024 * 1024;
 export const MAX_PARTS = 10_000;
@@ -54,7 +54,7 @@ export async function putPart(d: { db: Db; clock: Clock; store: MultipartStore; 
   if (d.partNumber < 1 || d.partNumber > s.total_parts) return { ok: false, reason: "bad_part_number" };
   if (d.bytes.length > MAX_MULTIPART_PART_BYTES) return { ok: false, reason: "part_too_large" };
   if (d.bytes.length !== partSizeFor(s, d.partNumber)) return { ok: false, reason: "bad_part_size" };
-  if (d.partNumber === 1 && d.requireNoGps && stripJpegGps(d.bytes).gpsFound) return { ok: false, reason: "gps_present" }; // EXIF lives at the start of the file
+  if (d.partNumber === 1 && d.requireNoGps) { const g = jpegHasGps(d.bytes); if (g.gpsFound || g.xmpGps) return { ok: false, reason: "gps_present" }; } // EXIF lives at the start of the file
   const { etag } = await d.store.uploadPart(s.store_key, s.upload_id, d.partNumber, d.bytes);
   // R2 computed the MD5 of what it received; the browser computed it before sending. They must agree (no Worker CPU spent hashing).
   if (etag.replace(/"/g, "").toLowerCase() !== d.clientMd5.toLowerCase()) return { ok: false, reason: "part_md5_mismatch" };

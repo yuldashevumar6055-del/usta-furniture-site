@@ -35,8 +35,9 @@ export function webp(opts: { exif?: boolean; seed?: number } = {}): Uint8Array {
 
 export async function seedCategory(db: Db, clock: Clock, id = 1, slug = "kitchens") {
   await db.batch([
-    { sql: "INSERT INTO categories (id, slug, created_at) VALUES (?,?,?)", params: [id, slug, clock.now().toISOString()] },
-    { sql: "INSERT INTO category_translations (category_id, locale, name) VALUES (?, 'uz', 'Oshxonalar'), (?, 'ru', 'Кухни')", params: [id, id] },
+    // OR IGNORE: migration 0006 already seeds categories 1-7, so the fixture only fills in what is missing.
+    { sql: "INSERT OR IGNORE INTO categories (id, slug, created_at) VALUES (?,?,?)", params: [id, slug, clock.now().toISOString()] },
+    { sql: "INSERT OR IGNORE INTO category_translations (category_id, locale, name) VALUES (?, 'uz', 'Oshxonalar'), (?, 'ru', 'Кухни')", params: [id, id] },
   ]);
 }
 export async function seedProject(db: Db, clock: Clock, id = "p1", translations = T_OK) {

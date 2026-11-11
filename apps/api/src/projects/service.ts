@@ -1,4 +1,4 @@
-import type { Actor, Clock, Db, ObjectStore } from "../ports.ts";
+import type { Actor, Clock, Db, ObjectStore, Stmt } from "../ports.ts";
 import { iso } from "../ports.ts";
 import { auditStmt } from "../audit.ts";
 
@@ -8,7 +8,27 @@ export type PublishResult = { ok: true } | { ok: false; reasons: string[] };
 
 export const TRASH_DAYS = 30;
 
-export function createProject(db: Db, clock: Clock, actor: Actor, p: NewProject) {
+export type Outcome = { ok: true } | { ok: false; reason: string };
+
+/** Turns SQLite/D1 constraint errors into stable codes the admin UI can show. Anything else is re-thrown. */
+function constraintCode(e: unknown): string | null {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (/UNIQUE/i.test(msg) && /slug/i.test(msg)) return "slug_taken";
+  return null; // other constraint errors (e.g. an unknown locale) are real bugs and stay errors
+}
+const categoryExists = async (db: Db, id: number) => (await db.first("SELECT 1 FROM categories WHERE id = ?", [id])) !== null;
+async function guarded(run: () => Promise<void>): Promise<Outcome> {
+  try { await run(); return { ok: true }; }
+  catch (e) { const code = constraintCode(e); if (code) return { ok: false, reason: code }; throw e; }
+}
+/** Existence check BEFORE writing, so the audit log never records actions on projects that do not exist (known bug #1). */
+async function projectState(db: Db, id: string): Promise<{ deleted: boolean } | null> {
+  const r = await db.first<{ deleted_at: string | null }>("SELECT deleted_at FROM projects WHERE id = ?", [id]);
+  return r ? { deleted: r.deleted_at !== null } : null;
+}
+
+export async function createProject(db: Db, clock: Clock, actor: Actor, p: NewProject): Promise<Outcome> {
+  if (!(await categoryExists(db, p.categoryId))) return { ok: false, reason: "category_not_found" };
   const now = iso(clock);
   const stmts = [
     { sql: "INSERT INTO projects (id, category_id, slug, year, is_featured, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
@@ -17,39 +37,51 @@ export function createProject(db: Db, clock: Clock, actor: Actor, p: NewProject)
       sql: "INSERT INTO project_translations (project_id, locale, title, description) VALUES (?,?,?,?)", params: [p.id, locale, t.title, t.description] })),
     auditStmt(clock, actor, "project.create", "project", p.id, { slug: p.slug, locales: Object.keys(p.translations) }),
   ];
-  return db.batch(stmts);
+  return guarded(() => db.batch(stmts));
 }
 
 /** Audit records WHICH fields changed, never their free-text content. */
-export function updateProject(db: Db, clock: Clock, actor: Actor, id: string, patch: { categoryId?: number; slug?: string; year?: number | null; featured?: boolean; translations?: Translations }) {
+export async function updateProject(db: Db, clock: Clock, actor: Actor, id: string, patch: { categoryId?: number; slug?: string; year?: number | null; featured?: boolean; translations?: Translations }): Promise<Outcome> {
+  const state = await projectState(db, id);
+  if (!state) return { ok: false, reason: "not_found" };
+  if (state.deleted) return { ok: false, reason: "in_trash" };
+  if (patch.categoryId !== undefined && !(await categoryExists(db, patch.categoryId))) return { ok: false, reason: "category_not_found" };
   const sets: string[] = ["updated_at = ?"]; const params: unknown[] = [iso(clock)]; const changed: string[] = [];
   if (patch.categoryId !== undefined) { sets.push("category_id = ?"); params.push(patch.categoryId); changed.push("category"); }
   if (patch.slug !== undefined) { sets.push("slug = ?"); params.push(patch.slug); changed.push("slug"); }
   if (patch.year !== undefined) { sets.push("year = ?"); params.push(patch.year); changed.push("year"); }
   if (patch.featured !== undefined) { sets.push("is_featured = ?"); params.push(patch.featured ? 1 : 0); changed.push("featured"); }
-  const stmts = [{ sql: `UPDATE projects SET ${sets.join(", ")} WHERE id = ? AND deleted_at IS NULL`, params: [...params, id] }];
+  const stmts: Stmt[] = [{ sql: `UPDATE projects SET ${sets.join(", ")} WHERE id = ? AND deleted_at IS NULL`, params: [...params, id] }];
   for (const [locale, t] of Object.entries(patch.translations ?? {})) {
     stmts.push({ sql: "INSERT INTO project_translations (project_id, locale, title, description) VALUES (?,?,?,?) ON CONFLICT(project_id, locale) DO UPDATE SET title = excluded.title, description = excluded.description", params: [id, locale, t.title, t.description] });
     changed.push(`text:${locale}`);
   }
   stmts.push(auditStmt(clock, actor, "project.update", "project", id, { changed }));
-  return db.batch(stmts);
+  return guarded(() => db.batch(stmts));
 }
 
-export function deleteProject(db: Db, clock: Clock, actor: Actor, id: string) {
+export async function deleteProject(db: Db, clock: Clock, actor: Actor, id: string): Promise<Outcome> {
+  const state = await projectState(db, id);
+  if (!state) return { ok: false, reason: "not_found" };
+  if (state.deleted) return { ok: false, reason: "already_done" };
   const now = iso(clock);
-  return db.batch([
+  await db.batch([
     { sql: "UPDATE projects SET deleted_at = ?, published_at = NULL, updated_at = ? WHERE id = ? AND deleted_at IS NULL", params: [now, now, id] },
     auditStmt(clock, actor, "project.delete", "project", id, { toTrash: true }),
   ]);
+  return { ok: true };
 }
-export function restoreProject(db: Db, clock: Clock, actor: Actor, id: string) {
+export async function restoreProject(db: Db, clock: Clock, actor: Actor, id: string): Promise<Outcome> {
+  const state = await projectState(db, id);
+  if (!state) return { ok: false, reason: "not_found" };
+  if (!state.deleted) return { ok: false, reason: "already_done" };
   const now = iso(clock);
   // Restored projects come back UNPUBLISHED on purpose: re-publishing re-runs the safety checks.
-  return db.batch([
+  await db.batch([
     { sql: "UPDATE projects SET deleted_at = NULL, updated_at = ? WHERE id = ? AND deleted_at IS NOT NULL", params: [now, id] },
     auditStmt(clock, actor, "project.restore", "project", id),
   ]);
+  return { ok: true };
 }
 
 export async function publishCheck(db: Db, id: string): Promise<PublishResult> {
@@ -62,6 +94,9 @@ export async function publishCheck(db: Db, id: string): Promise<PublishResult> {
   return reasons.length ? { ok: false, reasons } : { ok: true };
 }
 export async function publishProject(db: Db, clock: Clock, actor: Actor, id: string): Promise<PublishResult> {
+  const state = await projectState(db, id);
+  if (!state) return { ok: false, reasons: ["not_found"] };
+  if (state.deleted) return { ok: false, reasons: ["in_trash"] };
   const check = await publishCheck(db, id);
   if (!check.ok) return check;
   const now = iso(clock);
@@ -73,8 +108,10 @@ export async function publishProject(db: Db, clock: Clock, actor: Actor, id: str
   } catch (e) { return { ok: false, reasons: [(e as Error).message.includes("project_not_publishable") ? "database_guard" : "error"] }; }
   return { ok: true };
 }
-export function unpublishProject(db: Db, clock: Clock, actor: Actor, id: string) {
-  return db.batch([{ sql: "UPDATE projects SET published_at = NULL, updated_at = ? WHERE id = ?", params: [iso(clock), id] }, auditStmt(clock, actor, "project.unpublish", "project", id)]);
+export async function unpublishProject(db: Db, clock: Clock, actor: Actor, id: string): Promise<Outcome> {
+  if (!(await projectState(db, id))) return { ok: false, reason: "not_found" };
+  await db.batch([{ sql: "UPDATE projects SET published_at = NULL, updated_at = ? WHERE id = ?", params: [iso(clock), id] }, auditStmt(clock, actor, "project.unpublish", "project", id)]);
+  return { ok: true };
 }
 
 /** Visitors only ever read this: the view re-checks translations and verified variants on every read. */

@@ -21,6 +21,7 @@ const uz: Dict = {
   "error.auth_denied": "Kirish rad etildi", "error.auth_expired": "Seans tugadi, qaytadan kiring", "error.not_allowed": "Bu elektron pochta manziliga ruxsat berilmagan",
   "error.request_invalid": "Xatolik yuz berdi, sahifani yangilang", "error.name_required": "Ismingizni kiriting", "error.name_too_long": "Ism juda uzun", "error.phone_invalid": "Telefon raqamini toʻliq kiriting", "error.message_required": "Qisqacha yozing", "error.message_too_long": "Xabar juda uzun",
   "error.restore_refused": "Qayta tiklash rad etildi", "error.generic": "Xatolik yuz berdi",
+  "error.slug_taken": "Bu manzil (slug) band, boshqasini tanlang", "error.category_not_found": "Kategoriya topilmadi", "error.in_trash": "Loyiha savatda. Avval uni qayta tiklang",
 };
 const ru: Dict = {
   "login.title": "Панель управления", "nav.projects": "Проекты", "nav.inquiries": "Заявки", "nav.trash": "Корзина", "nav.backups": "Резервные копии", "nav.settings": "Настройки", "nav.audit": "История действий",
@@ -40,6 +41,7 @@ const ru: Dict = {
   "error.auth_denied": "Доступ запрещён", "error.auth_expired": "Сеанс истёк, войдите снова", "error.not_allowed": "Этому адресу почты доступ не разрешён",
   "error.request_invalid": "Произошла ошибка, обновите страницу", "error.name_required": "Введите имя", "error.name_too_long": "Имя слишком длинное", "error.phone_invalid": "Введите номер телефона полностью", "error.message_required": "Напишите коротко", "error.message_too_long": "Сообщение слишком длинное",
   "error.restore_refused": "Восстановление отклонено", "error.generic": "Произошла ошибка",
+  "error.slug_taken": "Такой адрес (slug) уже занят, выберите другой", "error.category_not_found": "Категория не найдена", "error.in_trash": "Проект в корзине. Сначала восстановите его",
 };
 export const adminMessages: Record<Lang, Dict> = { uz, ru };
 
@@ -57,6 +59,7 @@ const CODE_TO_KEY: Record<string, string> = {
   auth_denied: "auth_denied", missing_token: "auth_denied", bad_token: "auth_denied", malformed_token: "auth_denied", bad_algorithm: "auth_denied", unknown_key: "auth_denied", bad_signature: "auth_denied", bad_issuer: "auth_denied", bad_audience: "auth_denied", no_email: "auth_denied", not_yet_valid: "auth_denied", expired: "auth_denied", not_allowed: "auth_denied",
   request_id_invalid: "request_invalid", lang_invalid: "request_invalid", name_required: "name_required", name_too_long: "name_too_long", phone_invalid: "phone_invalid", message_required: "message_required", message_too_long: "message_too_long",
   target_not_empty: "restore_refused", bad_format: "restore_refused", not_json: "restore_refused",
+  checksum_invalid: "transfer_corrupt", slug_taken: "slug_taken", category_not_found: "category_not_found", in_trash: "in_trash", origin_denied: "auth_denied", order_invalid: "request_invalid",
 };
 export function normalizeCode(code: string): string {
   if (/^part_\d+_md5_mismatch$/.test(code)) return "part_md5_mismatch";

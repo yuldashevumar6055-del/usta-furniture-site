@@ -13,6 +13,7 @@ export function LanguageSwitcher({ locale }: { locale: Locale }) {
         <Link
           href={`/${nextLocale}${path}`}
           key={nextLocale}
+          onClick={() => { document.cookie = `usta_locale=${nextLocale}; path=/; max-age=31536000; samesite=lax`; }}
           aria-current={locale === nextLocale ? "true" : undefined}
           className={locale === nextLocale ? "is-current" : ""}
         >

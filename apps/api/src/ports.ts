@@ -15,6 +15,11 @@ export interface ObjectStore {
   get(key: string): Promise<Uint8Array | null>;
   list(prefix: string): Promise<{ key: string; size: number }[]>;
   delete(key: string): Promise<void>;
+  /**
+   * Optional: SHA-256 of a stored object computed while streaming it, without holding the whole file in memory.
+   * The R2 adapter implements it (Workers have 128 MB per isolate); callers fall back to get() + hash when absent.
+   */
+  sha256?(key: string): Promise<string | null>;
 }
 export interface MultipartStore {
   create(key: string): Promise<{ uploadId: string }>;

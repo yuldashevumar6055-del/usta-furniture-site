@@ -40,6 +40,12 @@ export async function restoreDatabase(db: Db, clock: Clock, json: string): Promi
   return { ok: true, counts, unpublished };
 }
 
+/** SHA-256 of a stored object: streamed when the store supports it, otherwise read and hashed. null = missing. */
+async function hashOf(store: ObjectStore, key: string): Promise<string | null> {
+  if (store.sha256) return store.sha256(key);
+  const b = await store.get(key); return b ? sha256Hex(b) : null;
+}
+
 export async function buildManifest(db: Db): Promise<ManifestEntry[]> {
   const o = await db.all<{ original_key: string; original_size: number; original_sha256: string }>("SELECT original_key, original_size, original_sha256 FROM images WHERE upload_status = 'stored' AND original_key IS NOT NULL");
   const v = await db.all<{ key: string; size: number; sha256: string }>("SELECT key, size, sha256 FROM image_variants WHERE status = 'verified'");
@@ -55,7 +61,7 @@ export async function checkConsistency(d: { db: Db; originals: ObjectStore; publ
     const store = m.store === "originals" ? d.originals : d.publicStore; const head = await store.head(m.key);
     if (!head) { rep.missing.push(m.key); continue; }
     if (head.size !== m.size) rep.sizeMismatch.push(m.key);
-    else if (d.deep) { const b = await store.get(m.key); if (!b || sha256Hex(b) !== m.sha256) rep.hashMismatch.push(m.key); }
+    else if (d.deep) { if ((await hashOf(store, m.key)) !== m.sha256) rep.hashMismatch.push(m.key); }
     if (d.backup && !(await d.backup.head(m.key))) rep.backupMissing.push(m.key);
   }
   for (const [store, prefix] of [[d.originals, "originals/"], [d.publicStore, "public/"]] as const) for (const o of await store.list(prefix)) if (!known.has(o.key)) rep.orphaned.push(o.key);
@@ -77,10 +83,10 @@ export async function copyOriginalToBackup(d: { db: Db; clock: Clock; originals:
 export async function verifyBackupCopy(d: { db: Db; clock: Clock; backup: ObjectStore; actor: Actor; imageId: string }) {
   const img = await getImage(d.db, d.imageId); if (!img || !img.original_key) return { ok: false as const, reason: "not_found" };
   if (img.integrity_status !== "verified") return { ok: false as const, reason: "integrity_required" };
-  const bytes = await d.backup.get(img.original_key); const at = iso(d.clock);
-  if (!bytes || sha256Hex(bytes) !== img.original_sha256) {
-    await d.db.batch([{ sql: "UPDATE images SET backup_status = 'failed', backup_verified_at = NULL WHERE id = ?", params: [d.imageId] }, auditStmt(d.clock, d.actor, "backup.verify_failed", "image", d.imageId, { missing: !bytes })]);
-    return { ok: false as const, reason: bytes ? "checksum_mismatch" : "backup_missing" };
+  const actual = await hashOf(d.backup, img.original_key); const at = iso(d.clock);
+  if (actual !== img.original_sha256) {
+    await d.db.batch([{ sql: "UPDATE images SET backup_status = 'failed', backup_verified_at = NULL WHERE id = ?", params: [d.imageId] }, auditStmt(d.clock, d.actor, "backup.verify_failed", "image", d.imageId, { missing: actual === null })]);
+    return { ok: false as const, reason: actual !== null ? "checksum_mismatch" : "backup_missing" };
   }
   await d.db.batch([{ sql: "UPDATE images SET backup_status = 'verified', backup_verified_at = ? WHERE id = ?", params: [at, d.imageId] }, auditStmt(d.clock, d.actor, "backup.verified", "image", d.imageId)]);
   return { ok: true as const };

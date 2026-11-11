@@ -1,14 +1,25 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyMigrations, freshDb, openRaw } from "../support/sqlite-db.ts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { MIGRATIONS_DIR, applyMigrations, freshDb, openRaw } from "../support/sqlite-db.ts";
 import { ADMIN, T_OK, fakeClock, seedCategory, seedProject } from "../support/fixtures.ts";
 import { createProject, deleteProject, restoreProject, updateProject } from "../../apps/api/src/projects/service.ts";
 import { listAudit } from "../../apps/api/src/audit.ts";
 
 const throwsMsg = async (fn: () => unknown | Promise<unknown>, re: RegExp) => assert.rejects(async () => { await fn(); }, (e: Error) => re.test(e.message));
 
-test("all five migrations apply cleanly to an empty database, in order", () => {
-  const raw = openRaw(); assert.deepEqual(applyMigrations(raw), ["0001_core.sql", "0002_images.sql", "0003_inquiries.sql", "0004_ops.sql", "0005_inquiry_rate_limits.sql"]);
+test("all migrations apply cleanly to an empty database, in order", () => {
+  const raw = openRaw(); assert.deepEqual(applyMigrations(raw), ["0001_core.sql", "0002_images.sql", "0003_inquiries.sql", "0004_ops.sql", "0005_inquiry_rate_limits.sql", "0006_seed_categories.sql"]);
+});
+test("migration 0006 seeds the seven site categories with Uzbek and Russian names, and is safe to re-apply", () => {
+  const raw = openRaw(); applyMigrations(raw);
+  const slugs = raw.prepare("SELECT slug FROM categories ORDER BY sort_order").all().map((r) => (r as { slug: string }).slug);
+  assert.deepEqual(slugs, ["kitchens", "storage", "bedrooms", "living", "bathrooms", "workspaces", "hallways"]);
+  assert.equal((raw.prepare("SELECT COUNT(*) AS n FROM category_translations").get() as { n: number }).n, 14);
+  raw.prepare("UPDATE category_translations SET name = 'Owner edit' WHERE category_id = 1 AND locale = 'uz'").run();
+  raw.exec(readFileSync(join(MIGRATIONS_DIR, "0006_seed_categories.sql"), "utf8"));
+  assert.equal((raw.prepare("SELECT name FROM category_translations WHERE category_id = 1 AND locale = 'uz'").get() as { name: string }).name, "Owner edit", "re-applying never overwrites the owner's edits");
 });
 test("languages are data: uz and ru are seeded and a third language needs no schema change", async () => {
   const { db } = freshDb(); const clock = fakeClock(); await seedCategory(db, clock);
@@ -19,7 +30,9 @@ test("languages are data: uz and ru are seeded and a third language needs no sch
 });
 test("foreign keys, unique slugs and unknown locales are enforced", async () => {
   const { db } = freshDb(); const clock = fakeClock(); await seedCategory(db, clock); await seedProject(db, clock, "p1");
-  await throwsMsg(() => createProject(db, clock, ADMIN, { id: "x", categoryId: 99, slug: "x", translations: T_OK }), /FOREIGN KEY/);
+  assert.deepEqual(await createProject(db, clock, ADMIN, { id: "x", categoryId: 99, slug: "x", translations: T_OK }), { ok: false, reason: "category_not_found" });
+  assert.deepEqual(await createProject(db, clock, ADMIN, { id: "y", categoryId: 1, slug: "slug-p1", translations: T_OK }), { ok: false, reason: "slug_taken" });
+  await throwsMsg(() => db.run("INSERT INTO projects (id, category_id, slug, created_at, updated_at) VALUES ('z',99,'z','t','t')"), /FOREIGN KEY/);
   await throwsMsg(() => db.run("INSERT INTO projects (id, category_id, slug, created_at, updated_at) VALUES ('d',1,'slug-p1','t','t')"), /UNIQUE/);
   await throwsMsg(() => db.run("INSERT INTO project_translations (project_id, locale, title, description) VALUES ('p1','xx','a','b')"), /FOREIGN KEY/);
 });

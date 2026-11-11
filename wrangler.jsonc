@@ -7,7 +7,7 @@
   "main": "apps/api/src/index.ts",
   "compatibility_date": "2025-01-01",
   "compatibility_flags": ["nodejs_compat"],
-  "vars": { "ENVIRONMENT": "development", "AUTH_MODE": "dev", "TELEGRAM_API_BASE": "http://localhost:8788" },
+  "vars": { "ENVIRONMENT": "development", "AUTH_MODE": "dev", "TELEGRAM_API_BASE": "http://localhost:8788", "ALLOWED_ORIGINS": "http://localhost:3000" },
   "d1_databases": [{ "binding": "DB", "database_name": "furniture-local", "database_id": "local-placeholder", "migrations_dir": "migrations" }],
   "r2_buckets": [
     { "binding": "ORIGINALS", "bucket_name": "originals-local" },

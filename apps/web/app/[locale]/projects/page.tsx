@@ -7,7 +7,10 @@ import { copy, projects, type Locale } from "@/lib/content";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
-  return { title: locale === "ru" ? "Проекты" : "Loyihalar" };
+  return {
+    title: locale === "ru" ? "Проекты" : "Loyihalar",
+    alternates: { canonical: `/${locale}/projects`, languages: { uz: "/uz/projects", ru: "/ru/projects", "x-default": "/uz/projects" } },
+  };
 }
 
 export default async function ProjectsPage({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ category?: string | string[] }> }) {

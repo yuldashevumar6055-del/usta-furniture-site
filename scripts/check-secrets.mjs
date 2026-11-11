@@ -2,8 +2,10 @@
 // Run automatically by `npm test` via tests/static/config.test.ts. Also run it before every commit.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
-const SKIP = new Set(["node_modules", ".git", ".wrangler", "backups", "tests"]); // tests contain deliberately fake tokens
+import { fileURLToPath } from "node:url";
+// fileURLToPath (not URL.pathname): handles Windows drive letters, spaces and Cyrillic folder names correctly.
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const SKIP = new Set(["node_modules", ".git", ".wrangler", ".next", "backups", "tests"]); // tests contain deliberately fake tokens
 const PATTERNS = [
   ["Telegram bot token", /\b\d{8,10}:[A-Za-z0-9_-]{35}\b/],
   ["Cloudflare API token", /\b[A-Za-z0-9_-]{40}\b(?=.*cloudflare)/i],
@@ -31,7 +33,7 @@ export function scan(root = ROOT) {
   };
   walk(root); return hits;
 }
-if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replaceAll("\\", "/").split("/").pop())) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const hits = scan();
   if (hits.length) { console.error("Possible secrets found:"); for (const [f, l] of hits) console.error(`  ${f}: ${l}`); process.exit(1); }
   console.log("No secrets found.");

@@ -36,9 +36,11 @@ export async function runVerificationJob(d: { db: Db; clock: Clock; originals: O
     ]);
   const mismatchSql = "UPDATE images SET integrity_status = 'failed', integrity_method = NULL, integrity_verified_at = NULL, integrity_note = ?, last_audit_at = ?, last_audit_result = ?, backup_status = CASE WHEN backup_status = 'verified' THEN 'copied' ELSE backup_status END WHERE id = ?";
   if (!img || !img.original_key) { await finish("failed", "no_original", "UPDATE images SET last_audit_at = ? WHERE id = ?", [at, job.image_id], "image.verify_failed"); return { ok: false as const, reason: "no_original" }; }
-  const bytes = await d.originals.get(img.original_key);
-  if (!bytes) { await finish("mismatch", "missing", mismatchSql, ["original_missing", at, "missing", img.id], "image.verify_mismatch"); return { ok: false as const, reason: "missing" }; }
-  const actual = await (d.hash ?? sha256Hex)(bytes);
+  // Streaming hash when the store supports it (R2), so a 100 MB original is never held in memory at once.
+  let actual: string | null;
+  if (!d.hash && d.originals.sha256) actual = await d.originals.sha256(img.original_key);
+  else { const bytes = await d.originals.get(img.original_key); actual = bytes ? await (d.hash ?? sha256Hex)(bytes) : null; }
+  if (actual === null) { await finish("mismatch", "missing", mismatchSql, ["original_missing", at, "missing", img.id], "image.verify_mismatch"); return { ok: false as const, reason: "missing" }; }
   if (actual !== img.original_sha256) { await finish("mismatch", "checksum_mismatch", mismatchSql, ["checksum_mismatch", at, "mismatch", img.id], "image.verify_mismatch"); return { ok: false as const, reason: "checksum_mismatch" }; }
   await finish("succeeded", null,
     "UPDATE images SET integrity_status = 'verified', integrity_method = 'independent_sha256', integrity_verified_at = ?, integrity_note = NULL, last_audit_at = ?, last_audit_result = 'ok' WHERE id = ? AND upload_status = 'stored'",

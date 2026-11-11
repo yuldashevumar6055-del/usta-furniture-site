@@ -16,7 +16,10 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const { locale, slug } = await params;
   const project = projects.find((item) => item.slug === slug);
   if (!project || (locale !== "uz" && locale !== "ru")) return {};
-  return { title: project.title[locale] };
+  return {
+    title: project.title[locale],
+    alternates: { canonical: `/${locale}/projects/${slug}`, languages: { uz: `/uz/projects/${slug}`, ru: `/ru/projects/${slug}`, "x-default": `/uz/projects/${slug}` } },
+  };
 }
 
 export default async function ProjectPage({ params }: { params: Promise<{ locale: string; slug: string }> }) {
