@@ -1,9 +1,10 @@
-import Image from "next/image";
 import Link from "next/link";
-import { categories, type Locale, type Project } from "@/lib/content";
+import type { Locale } from "@/lib/content";
+import type { SiteCategory, SiteProject } from "@/lib/site-data";
+import { SiteImage } from "./site-image";
 
-export function ProjectCard({ project, locale }: { project: Project; locale: Locale }) {
-  const category = categories.find((item) => item.id === project.category)!;
+export function ProjectCard({ project, categories, locale }: { project: SiteProject; categories: SiteCategory[]; locale: Locale }) {
+  const category = categories.find((item) => item.id === project.category);
   const photo = project.photos[0];
   const sizes = "(max-width: 760px) 50vw, (max-width: 1020px) 50vw, 33vw";
   return (
@@ -11,12 +12,12 @@ export function ProjectCard({ project, locale }: { project: Project; locale: Loc
       <div className="project-image">
         {/* Same frame for every card: the whole photo is shown (never cropped or stretched);
             the empty space around it is filled with a blurred copy of the same photo (same URL, downloaded once). */}
-        <Image className="project-photo-fill" src={photo.src} alt="" aria-hidden="true" fill sizes={sizes} />
-        <Image className="project-photo" src={photo.src} alt={photo.alt[locale]} fill sizes={sizes} />
+        {photo && <SiteImage className="project-photo-fill" photo={photo} alt="" decorative fill sizes={sizes} />}
+        {photo && <SiteImage className="project-photo" photo={photo} alt={photo.alt[locale]} fill sizes={sizes} />}
       </div>
       <div className="project-card-copy">
         <h3>{project.title[locale]}</h3>
-        <p>{category.short[locale]}</p>
+        {category && <p>{category.short[locale]}</p>}
       </div>
     </Link>
   );

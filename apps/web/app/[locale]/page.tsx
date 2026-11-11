@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ContactActions } from "@/components/contact-actions";
@@ -6,21 +5,31 @@ import { InquiryForm } from "@/components/inquiry-form";
 import { ProjectCard } from "@/components/project-card";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { categories, copy, heroPhoto, projects, type Locale } from "@/lib/content";
+import { SiteImage } from "@/components/site-image";
+import { copy, type Locale } from "@/lib/content";
+import { getSiteData, heroPhotoOf } from "@/lib/site-data";
+
+// Re-check the works from the admin panel every 60 s (Next.js needs a literal here; same value as REVALIDATE_SECONDS).
+export const revalidate = 60;
 
 export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale: rawLocale } = await params;
   if (rawLocale !== "uz" && rawLocale !== "ru") notFound();
   const locale: Locale = rawLocale;
   const t = copy[locale];
-  const featured = projects.filter((project) => project.featured);
+  const data = await getSiteData();
+  const { projects, categories } = data;
+  const heroPhoto = heroPhotoOf(data);
+  // Works marked "show on the home page"; if none are marked yet, the newest ones.
+  const marked = projects.filter((project) => project.featured);
+  const featured = (marked.length ? marked : projects).slice(0, 6);
   return (
     <>
       <SiteHeader locale={locale} overlay />
       <main>
         <section className="hero">
           <div className="hero-image">
-            <Image className="hero-photo" src={heroPhoto.src} alt={heroPhoto.alt[locale]} fill priority sizes="100vw" />
+            {heroPhoto && <SiteImage className="hero-photo" photo={heroPhoto} alt={heroPhoto.alt[locale]} fill priority sizes="100vw" />}
           </div>
           <div className="hero-shade" />
           <div className="hero-content">
@@ -81,7 +90,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
               <Link className="text-link" href={`/${locale}/projects`}>{t.allProjects}</Link>
             </div>
             <div className="featured-grid">
-              {featured.map((project) => <ProjectCard key={project.id} project={project} locale={locale} />)}
+              {featured.map((project) => <ProjectCard key={project.id} project={project} categories={categories} locale={locale} />)}
             </div>
           </div>
         </section>

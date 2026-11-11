@@ -121,8 +121,8 @@ export async function listPublic(db: Db, opts: { locale: string; categorySlug?: 
   const where: string[] = ["t.locale = ?"]; const params: unknown[] = [opts.locale];
   if (opts.categorySlug) { where.push("c.slug = ?"); params.push(opts.categorySlug); }
   if (opts.cursor) { where.push("(p.published_at < ? OR (p.published_at = ? AND p.id < ?))"); params.push(opts.cursor.publishedAt, opts.cursor.publishedAt, opts.cursor.id); }
-  return db.all<{ id: string; slug: string; title: string; description: string; category: string; published_at: string }>(
-    `SELECT p.id, p.slug, t.title, t.description, c.slug AS category, p.published_at
+  return db.all<{ id: string; slug: string; title: string; description: string; category: string; published_at: string; featured: number }>(
+    `SELECT p.id, p.slug, t.title, t.description, c.slug AS category, p.published_at, p.is_featured AS featured
        FROM public_projects p JOIN project_translations t ON t.project_id = p.id
        JOIN categories c ON c.id = p.category_id WHERE ${where.join(" AND ")}
       ORDER BY p.published_at DESC, p.id DESC LIMIT ?`, [...params, limit]);

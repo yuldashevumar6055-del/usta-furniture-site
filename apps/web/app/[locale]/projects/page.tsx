@@ -3,7 +3,11 @@ import { notFound } from "next/navigation";
 import { ProjectFilter } from "@/components/project-filter";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { copy, projects, type Locale } from "@/lib/content";
+import { copy, type Locale } from "@/lib/content";
+import { getSiteData } from "@/lib/site-data";
+
+// Re-check the works from the admin panel every 60 s (Next.js needs a literal here; same value as REVALIDATE_SECONDS).
+export const revalidate = 60;
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -19,9 +23,8 @@ export default async function ProjectsPage({ params, searchParams }: { params: P
   const locale: Locale = rawLocale;
   const { category: rawCategory } = await searchParams;
   const category = Array.isArray(rawCategory) ? rawCategory[0] : rawCategory;
-  const initialCategory = category && projects.some((project) => project.category === category)
-    ? category as (typeof projects)[number]["category"]
-    : "all";
+  const { projects, categories } = await getSiteData();
+  const initialCategory = category && projects.some((project) => project.category === category) ? category : "all";
   const t = copy[locale];
   return (
     <>
@@ -32,7 +35,7 @@ export default async function ProjectsPage({ params, searchParams }: { params: P
           <h1>{t.projectsTitle}</h1>
           <p className="catalog-lead">{t.projectsIntro}</p>
         </div>
-        <ProjectFilter locale={locale} projects={projects} initialCategory={initialCategory} />
+        <ProjectFilter locale={locale} projects={projects} categories={categories} initialCategory={initialCategory} />
       </main>
       <SiteFooter locale={locale} />
     </>

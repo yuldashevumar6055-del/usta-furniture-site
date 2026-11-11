@@ -1,4 +1,3 @@
-import Image from "next/image";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,16 +5,24 @@ import { ContactActions } from "@/components/contact-actions";
 import { ProjectCard } from "@/components/project-card";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { categories, copy, projects, type Locale } from "@/lib/content";
+import { SiteImage } from "@/components/site-image";
+import { copy, type Locale } from "@/lib/content";
+import { getSiteData, getSiteProject } from "@/lib/site-data";
 
-export function generateStaticParams() {
+// Re-check the works from the admin panel every 60 s (Next.js needs a literal here; same value as REVALIDATE_SECONDS).
+export const revalidate = 60;
+
+// Works known at build time are pre-rendered; a work published later in /admin is rendered on its first visit.
+export async function generateStaticParams() {
+  const { projects } = await getSiteData();
   return projects.flatMap((project) => ["uz", "ru"].map((locale) => ({ locale, slug: project.slug })));
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string; slug: string }> }): Promise<Metadata> {
   const { locale, slug } = await params;
-  const project = projects.find((item) => item.slug === slug);
-  if (!project || (locale !== "uz" && locale !== "ru")) return {};
+  if (locale !== "uz" && locale !== "ru") return {};
+  const project = await getSiteProject(slug);
+  if (!project) return {};
   return {
     title: project.title[locale],
     alternates: { canonical: `/${locale}/projects/${slug}`, languages: { uz: `/uz/projects/${slug}`, ru: `/ru/projects/${slug}`, "x-default": `/uz/projects/${slug}` } },
@@ -26,10 +33,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ locale
   const { locale: rawLocale, slug } = await params;
   if (rawLocale !== "uz" && rawLocale !== "ru") notFound();
   const locale: Locale = rawLocale;
-  const project = projects.find((item) => item.slug === slug);
+  const project = await getSiteProject(slug);
   if (!project) notFound();
+  const { projects, categories } = await getSiteData();
   const t = copy[locale];
-  const category = categories.find((item) => item.id === project.category)!;
+  const category = categories.find((item) => item.id === project.category);
   const related = projects.filter((item) => item.category === project.category && item.slug !== project.slug).slice(0, 3);
   return (
     <>
@@ -38,13 +46,13 @@ export default async function ProjectPage({ params }: { params: Promise<{ locale
         <section className="project-detail page-width">
           <Link href={`/${locale}/projects`} className="back-link">{t.back}</Link>
           <div className="detail-heading">
-            <p className="eyebrow"><span />{category.title[locale]}</p>
+            {category && <p className="eyebrow"><span />{category.title[locale]}</p>}
             <h1>{project.title[locale]}</h1>
           </div>
           <div className="detail-gallery">
             {project.photos.map((photo, index) => (
               <figure className={index === 0 ? "detail-figure is-lead" : "detail-figure"} key={photo.id}>
-                <Image className="detail-photo" src={photo.src} alt={photo.alt[locale]} width={photo.width} height={photo.height}
+                <SiteImage className="detail-photo" photo={photo} alt={photo.alt[locale]}
                   sizes={index === 0 ? "(max-width: 760px) 100vw, 92vw" : "(max-width: 760px) 100vw, 46vw"} priority={index === 0} />
               </figure>
             ))}
@@ -60,7 +68,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ locale
         {related.length > 0 && (
           <section className="related-section page-width">
             <div className="section-heading"><h2>{t.related}</h2><Link className="text-link" href={`/${locale}/projects?category=${project.category}`}>{t.allProjects}</Link></div>
-            <div className="related-grid">{related.map((item) => <ProjectCard key={item.id} project={item} locale={locale} />)}</div>
+            <div className="related-grid">{related.map((item) => <ProjectCard key={item.id} project={item} categories={categories} locale={locale} />)}</div>
           </section>
         )}
       </main>

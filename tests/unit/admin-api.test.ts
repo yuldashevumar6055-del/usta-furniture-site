@@ -120,6 +120,17 @@ test("cover: exactly one cover per project; the public list then shows that phot
   const list = await (await call(s.api, "GET", "/api/public/projects", undefined, {})).json();
   assert.ok(list.projects[0].cover[0].url.endsWith(aKey));
 });
+test("public list says which works are marked for the home page (featured), as a boolean", async () => {
+  const s = setup();
+  await create(s.api, "p1", { featured: true }); await create(s.api, "p2");
+  for (const id of ["p1", "p2"]) { await seedImage(s.deps, id, `${id}-img`, { seed: id === "p1" ? 1 : 2 }); await call(s.api, "POST", `/api/admin/projects/${id}/publish`); }
+  const list = await (await call(s.api, "GET", "/api/public/projects?lang=uz", undefined, {})).json();
+  const byId = Object.fromEntries(list.projects.map((p: { id: string; featured: unknown }) => [p.id, p.featured]));
+  assert.deepEqual(byId, { p1: true, p2: false });
+  assert.equal((await call(s.api, "PATCH", "/api/admin/projects/p2", { featured: true })).status, 200);
+  const again = await (await call(s.api, "GET", "/api/public/projects?lang=uz", undefined, {})).json();
+  assert.ok(again.projects.every((p: { featured: unknown }) => p.featured === true), "changing the tick in the admin changes the public flag");
+});
 test("new photos are appended; reorder must list every photo exactly once and is atomic", async () => {
   const s = setup();
   await create(s.api, "p1");

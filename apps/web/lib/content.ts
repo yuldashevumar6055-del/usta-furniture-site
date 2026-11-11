@@ -1,4 +1,4 @@
-import photoSizes from "./project-photos.json";
+import photoSizes from "./project-photos.json" with { type: "json" };
 
 export type Locale = "uz" | "ru";
 export type CategoryId = "kitchens" | "storage" | "bedrooms" | "living" | "doors" | "stairs";

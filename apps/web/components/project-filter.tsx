@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { categories, copy, type CategoryId, type Locale, type Project } from "@/lib/content";
+import { copy, type Locale } from "@/lib/content";
+import type { SiteCategory, SiteProject } from "@/lib/site-data";
 import { ProjectCard } from "./project-card";
 
-export function ProjectFilter({ locale, projects, initialCategory = "all" }: { locale: Locale; projects: Project[]; initialCategory?: CategoryId | "all" }) {
-  const [active, setActive] = useState<CategoryId | "all">(initialCategory);
+export function ProjectFilter({ locale, projects, categories, initialCategory = "all" }: { locale: Locale; projects: SiteProject[]; categories: SiteCategory[]; initialCategory?: string }) {
+  const [active, setActive] = useState<string>(initialCategory);
   const t = copy[locale];
   const visible = useMemo(() => active === "all" ? projects : projects.filter((project) => project.category === active), [active, projects]);
   return (
@@ -19,7 +20,7 @@ export function ProjectFilter({ locale, projects, initialCategory = "all" }: { l
         ))}
       </div>
       <div className="project-grid">
-        {visible.map((project) => <ProjectCard key={project.id} project={project} locale={locale} />)}
+        {visible.map((project) => <ProjectCard key={project.id} project={project} categories={categories} locale={locale} />)}
       </div>
     </>
   );

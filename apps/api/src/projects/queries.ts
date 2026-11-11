@@ -47,9 +47,9 @@ export async function listCategories(db: Db) {
 }
 
 // ---------- Public ----------
-export async function listPublicWithCovers(db: Db, base: string, rows: { id: string; slug: string; title: string; description: string; category: string; published_at: string }[]) {
+export async function listPublicWithCovers(db: Db, base: string, rows: { id: string; slug: string; title: string; description: string; category: string; published_at: string; featured?: number }[]) {
   const covers = await coversFor(db, rows.map((r) => r.id), base);
-  return rows.map((r) => ({ ...r, cover: covers.get(r.id) ?? [] }));
+  return rows.map((r) => ({ ...r, featured: r.featured === 1, cover: covers.get(r.id) ?? [] }));
 }
 
 /** One published project by slug, or null. Visibility is decided by the same public_projects view as the list. */
