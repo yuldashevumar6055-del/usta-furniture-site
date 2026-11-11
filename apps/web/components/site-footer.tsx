@@ -8,7 +8,7 @@ export function SiteFooter({ locale }: { locale: Locale }) {
   return (
     <footer className="site-footer">
       <div className="footer-main">
-        <Link href={`/${locale}`} className="wordmark footer-mark">USTA<span>®</span></Link>
+        <Link href={`/${locale}`} className="wordmark footer-mark">USTA</Link>
         <p>{t.footerLine}</p>
         <div className="footer-links">
           {links.phone && <a href={links.phone}>{t.phone}</a>}

@@ -6,7 +6,7 @@ import { InquiryForm } from "@/components/inquiry-form";
 import { ProjectCard } from "@/components/project-card";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { copy, heroPhoto, projects, type Locale } from "@/lib/content";
+import { categories, copy, heroPhoto, projects, type Locale } from "@/lib/content";
 
 export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale: rawLocale } = await params;
@@ -52,6 +52,28 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           </div>
         </section>
 
+        <section className="categories-section page-width" id="categories">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">{t.categoriesLabel}</p>
+              <h2>{t.categoriesTitle}</h2>
+            </div>
+          </div>
+          <ul className="category-list">
+            {categories.map((category) => {
+              const count = projects.filter((project) => project.category === category.id).length;
+              return (
+                <li key={category.id}>
+                  <Link href={`/${locale}/projects?category=${category.id}`}>
+                    <span>{category.title[locale]}</span>
+                    <small>{count}</small>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
         <section className="featured-section">
           <div className="page-width">
             <div className="section-heading">
@@ -65,6 +87,20 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
               {featured.map((project) => <ProjectCard key={project.id} project={project} locale={locale} />)}
             </div>
           </div>
+        </section>
+
+        <section className="process-section page-width" id="process">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">{t.processLabel}</p>
+              <h2>{t.processTitle}</h2>
+            </div>
+          </div>
+          <ol className="process-steps">
+            {t.steps.map((step, index) => (
+              <li key={step}><span>{String(index + 1).padStart(2, "0")}</span><p>{step}</p></li>
+            ))}
+          </ol>
         </section>
 
         <section className="contact-section page-width" id="contact">

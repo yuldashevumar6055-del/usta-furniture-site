@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { MobileContactBar } from "@/components/mobile-contact-bar";
 
 export function generateStaticParams() {
   return [{ locale: "uz" }, { locale: "ru" }];
@@ -17,5 +18,5 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export default async function LocaleLayout({ children, params }: Readonly<{ children: React.ReactNode; params: Promise<{ locale: string }> }>) {
   const { locale } = await params;
   if (locale !== "uz" && locale !== "ru") notFound();
-  return <div lang={locale}>{children}</div>;
+  return <div lang={locale}>{children}<MobileContactBar locale={locale} /></div>;
 }

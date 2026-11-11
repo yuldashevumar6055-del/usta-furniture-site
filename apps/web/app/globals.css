@@ -171,6 +171,17 @@ button { color: inherit; }
 .not-found p { color: var(--muted); }
 .furniture-art { display: block; width: 100%; height: auto; }
 
+.categories-section { padding-block: 0 110px; }
+.category-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 40px; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--stone); }
+.category-list a { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 20px 0; border-bottom: 1px solid var(--stone); font-family: var(--serif); font-size: 23px; letter-spacing: -.02em; transition: color .2s ease; }
+.category-list a:hover { color: var(--walnut); }
+.category-list small { color: var(--muted); font-family: var(--sans); font-size: 10px; letter-spacing: .08em; }
+.process-section { padding-block: 104px 20px; }
+.process-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; margin: 0; padding: 0; list-style: none; }
+.process-steps li { padding-top: 18px; border-top: 1px solid var(--stone); }
+.process-steps span { color: var(--muted); font-size: 10px; letter-spacing: .14em; }
+.process-steps p { margin: 12px 0 0; font-family: var(--serif); font-size: 22px; letter-spacing: -.02em; line-height: 1.25; }
+.mobile-contact-bar, .mobile-contact-spacer { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
@@ -189,6 +200,16 @@ button { color: inherit; }
   .site-footer { padding-inline: 36px; }
 }
 @media (max-width: 760px) {
+  .categories-section { padding-block: 0 72px; }
+  .category-list { grid-template-columns: 1fr; }
+  .category-list a { padding: 16px 0; font-size: 21px; }
+  .process-section { padding-block: 72px 0; }
+  .process-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
+  .process-steps p { font-size: 18px; }
+  .mobile-contact-spacer { display: block; height: calc(56px + env(safe-area-inset-bottom)); }
+  .mobile-contact-bar { position: fixed; z-index: 30; right: 0; bottom: 0; left: 0; display: flex; padding-bottom: env(safe-area-inset-bottom); background: var(--ink); }
+  .mobile-contact-bar a { flex: 1 1 0; min-height: 56px; display: flex; align-items: center; justify-content: center; color: var(--white); font-size: 12px; letter-spacing: .04em; }
+  .mobile-contact-bar a + a { border-left: 1px solid rgba(251,249,244,.18); }
   html { scroll-padding-top: 68px; }
   .page-width { width: calc(100% - 40px); }
   .site-header { height: 68px; }
