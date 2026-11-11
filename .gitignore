@@ -13,3 +13,4 @@ backups/
 coverage/
 .next/
 *.tsbuildinfo
+.local/

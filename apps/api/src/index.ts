@@ -240,6 +240,16 @@ export function createApp(d: Deps) {
         try { actor = (await authenticate(req, d.env, { jwks: d.jwks, nowSec: Math.floor(d.clock.now().getTime() / 1000) })).email; }
         catch (e) { if (e instanceof AuthError) return fail("auth_denied", 401); throw e; }
         if (m === "GET" && p === "/api/admin/me") return out(200, { email: actor });
+        if (m === "GET" && p === "/api/admin/login") {
+          // "Log in" button of the admin panel: Cloudflare Access asks for the e-mail code before this point; afterwards the
+          // browser is sent back to the panel. Only the API's own origin or an allowed origin is accepted (no open redirect).
+          onlyParameters(url.searchParams, ["to"]);
+          const to = singleParameter(url.searchParams, "to") ?? "";
+          let target: URL;
+          try { target = new URL(to); } catch { return invalidRequest(); }
+          if (target.origin !== url.origin && !(d.allowedOrigins ?? []).includes(target.origin)) return invalidRequest();
+          return new Response(null, { status: 302, headers: { location: target.href, "cache-control": "no-store" } });
+        }
         if (m === "GET" && p === "/api/admin/projects") {
           onlyParameters(url.searchParams, ["status", "limit", "offset"]);
           const status = (singleParameter(url.searchParams, "status") ?? "all") as AdminStatus;
