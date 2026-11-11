@@ -94,15 +94,10 @@ button { color: inherit; }
 .text-link { padding-bottom: 5px; border-bottom: 1px solid #9a8b76; color: var(--walnut); font-size: 11px; }
 .featured-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 26px; }
 .project-card { display: block; min-width: 0; }
-.project-image { position: relative; aspect-ratio: 1.12 / 1; overflow: hidden; background: var(--stone); }
+.project-image { position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: var(--stone); }
 .project-image .project-photo { width: 100%; height: 100%; object-fit: cover; transition: transform .45s ease; }
 .project-card:hover .project-photo { transform: scale(1.025); }
 .concept-tag { position: absolute; left: 13px; bottom: 13px; max-width: calc(100% - 26px); padding: 7px 9px; color: var(--ink); background: rgba(245,242,235,.92); font-size: 8px; letter-spacing: .02em; line-height: 1.4; }
-.featured-grid .project-card:nth-child(2) .project-image { aspect-ratio: .9 / 1; }
-.project-grid .project-card:nth-child(4n + 1) .project-image { aspect-ratio: 1.16 / 1; }
-.project-grid .project-card:nth-child(4n + 2) .project-image { aspect-ratio: .88 / 1; }
-.project-grid .project-card:nth-child(4n + 3) .project-image { aspect-ratio: 1.22 / 1; }
-.project-grid .project-card:nth-child(4n) .project-image { aspect-ratio: 1 / 1; }
 .project-card-copy { padding-top: 14px; }
 .project-card-copy h3 { margin: 0; font-family: var(--serif); font-size: 21px; font-weight: 400; letter-spacing: -.02em; line-height: 1.2; }
 .project-card-copy p { margin: 7px 0 0; color: var(--muted); font-size: 10px; }
@@ -139,7 +134,6 @@ button { color: inherit; }
 .filter-button { flex: 0 0 auto; padding: 5px 0; border: 0; border-bottom: 1px solid transparent; color: var(--muted); background: transparent; font-size: 11px; cursor: pointer; }
 .filter-button:hover, .filter-button.is-active { border-color: var(--walnut); color: var(--ink); }
 .project-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 38px 24px; padding-top: 22px; }
-.catalog-page .project-image { aspect-ratio: 1.08 / 1; }
 .catalog-page .project-card-copy h3 { font-size: 20px; }
 
 .project-detail { padding-top: 28px; }
@@ -262,7 +256,6 @@ button { color: inherit; }
   .featured-section .section-heading h2 { font-size: clamp(36px, 9.5vw, 48px); }
   .text-link { flex: 0 0 auto; font-size: 10px; }
   .featured-grid { grid-template-columns: 1fr; gap: 27px; }
-  .project-image { aspect-ratio: 1.16 / 1; }
   .project-card-copy { padding-top: 10px; }
   .project-card-copy h3 { font-size: 19px; }
   .project-card-copy p { margin-top: 5px; }
@@ -280,7 +273,6 @@ button { color: inherit; }
   .catalog-lead { font-size: 12px; }
   .filter-bar { gap: 10px 18px; }
   .project-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 27px 12px; padding-top: 20px; }
-  .catalog-page .project-image { aspect-ratio: .88 / 1; }
   .catalog-page .project-card-copy h3 { font-size: 16px; }
   .catalog-page .project-card-copy p { font-size: 9px; }
   .catalog-page .concept-tag { left: 7px; bottom: 7px; max-width: calc(100% - 14px); padding: 6px; font-size: 7px; }
@@ -293,16 +285,11 @@ button { color: inherit; }
   .detail-description > p:last-child { font-size: 22px; }
   .demo-notice { margin-top: 18px; padding: 14px 15px; font-size: 10px; }
   .catalog-demo-notice { margin-top: 14px; padding: 0; text-align: left; }
-  .project-grid .project-card:nth-child(4n + 1) .project-image { aspect-ratio: .92 / 1; }
-  .project-grid .project-card:nth-child(4n + 2) .project-image { aspect-ratio: .78 / 1; }
-  .project-grid .project-card:nth-child(4n + 3) .project-image { aspect-ratio: 1 / 1; }
-  .project-grid .project-card:nth-child(4n) .project-image { aspect-ratio: .86 / 1; }
   .detail-cta { align-items: flex-start; flex-direction: column; gap: 20px; padding-block: 25px; }
   .detail-cta h2 { font-size: 37px; }
   .related-section { padding-block: 60px 75px; }
   .related-section .section-heading h2 { font-size: 34px; }
   .related-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 22px 12px; }
-  .related-grid .project-image { aspect-ratio: .88 / 1; }
   .related-grid .project-card-copy h3 { font-size: 15px; }
 }
 @media (max-width: 380px) {
