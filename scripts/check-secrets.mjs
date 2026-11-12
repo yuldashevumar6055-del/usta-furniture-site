@@ -5,7 +5,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 // fileURLToPath (not URL.pathname): handles Windows drive letters, spaces and Cyrillic folder names correctly.
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const SKIP = new Set(["node_modules", ".git", ".wrangler", ".next", "backups", "tests"]); // tests contain deliberately fake tokens
+const SKIP = new Set(["node_modules", ".git", ".wrangler", ".cloudflare", ".next", "backups", "tests"]); // tests contain deliberately fake tokens
 const PATTERNS = [
   ["Telegram bot token", /\b\d{8,10}:[A-Za-z0-9_-]{35}\b/],
   ["Cloudflare API token", /\b[A-Za-z0-9_-]{40}\b(?=.*cloudflare)/i],

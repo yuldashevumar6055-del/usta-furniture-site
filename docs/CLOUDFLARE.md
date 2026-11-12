@@ -1,0 +1,102 @@
+# Запуск админки в Cloudflare (без своего домена)
+
+## Как это устроено
+
+| Адрес | Что там | Кто может открыть |
+|---|---|---|
+| `https://usta-admin.<имя>.workers.dev/admin/` | админ-панель и её API | только e-mail из списка (вход кодом на почту через Cloudflare Access) |
+| `https://usta-api.<имя>.workers.dev` | работы и фото для сайта | все (только чтение; админ-API здесь выключен) |
+
+Оба Worker'а используют одну базу D1 (`usta-db`) и три хранилища R2: `usta-originals` (оригиналы, закрытое), `usta-public` (фото для сайта), `usta-backup` (еженедельная копия базы).
+
+Панель и её API находятся на одном адресе. Поэтому вход работает и в Safari на iPhone, хотя своего домена нет.
+
+Настоящие id и настройки входа не попадают в git: конфигурации создаются в папке `.cloudflare/`, она в `.gitignore`. Почта для входа хранится в секретах Worker'а.
+
+## Цена
+
+При нынешних объёмах всё укладывается в бесплатные лимиты: Workers, D1, Access до 50 пользователей, R2 до 10 ГБ. Для включения R2 и Zero Trust Cloudflare может попросить привязать карту, но денег в пределах лимитов не спишет.
+
+## Шаги (PowerShell, в папке проекта)
+
+Команды ниже запускаете вы. Правила проекта запрещают Claude входить в Cloudflare и выкладывать код.
+
+**1. Вход в Cloudflare** (откроется браузер):
+```powershell
+npx wrangler login
+```
+
+**2. База данных:**
+```powershell
+npx wrangler d1 create usta-db
+```
+Скопируйте `database_id` из ответа (вид `1a2b3c4d-...`).
+
+**3. Хранилища фото.** Сначала в панели Cloudflare откройте раздел **R2 Object Storage** и включите его. Затем:
+```powershell
+npx wrangler r2 bucket create usta-originals
+npx wrangler r2 bucket create usta-public
+npx wrangler r2 bucket create usta-backup
+```
+
+**4. Конфигурация** (подставьте id из шага 2):
+```powershell
+npm run cf:config -- --d1 1a2b3c4d-...
+```
+
+**5. Таблицы в базе:**
+```powershell
+npm run cf:migrate
+```
+На вопрос о подтверждении ответьте `y`.
+
+**6. Выложить оба Worker'а:**
+```powershell
+npm run cf:deploy
+```
+При первом запуске wrangler может попросить выбрать имя поддомена `workers.dev`. В конце он покажет два адреса: `usta-admin…` и `usta-api…`. Сохраните их.
+
+**7. Закрыть админку входом (Cloudflare Access):**
+1. Панель Cloudflare → **Workers & Pages** → `usta-admin` → **Settings** → **Domains & Routes** → у строки `workers.dev` включите **Cloudflare Access**.
+2. Если Zero Trust ещё не настроен, Cloudflare попросит придумать имя команды (team name) и выбрать план **Free**.
+3. **Zero Trust** → **Access controls** → **Applications** → приложение для `usta-admin` → **Edit**:
+   * в **Policies** оставьте одно правило *Allow*: **Include → Emails** → ваш e-mail и e-mail отца;
+   * в **Additional settings** скопируйте **Application Audience (AUD) Tag**.
+4. Адрес команды: `<team name>.cloudflareaccess.com` (Zero Trust → Settings).
+
+**8. Секреты входа** (каждая команда спросит значение):
+```powershell
+npx wrangler secret put ACCESS_TEAM_DOMAIN -c .cloudflare/wrangler.admin.jsonc
+npx wrangler secret put ACCESS_AUD -c .cloudflare/wrangler.admin.jsonc
+npx wrangler secret put ADMIN_EMAILS -c .cloudflare/wrangler.admin.jsonc
+```
+Что вводить:
+* `ACCESS_TEAM_DOMAIN` — `<team name>.cloudflareaccess.com`, без `https://`;
+* `ACCESS_AUD` — тег из шага 7;
+* `ADMIN_EMAILS` — оба адреса через запятую, те же, что в шаге 7.
+
+Worker сам проверяет подпись входа и список e-mail. Поэтому, даже если правило Access случайно ослабить, чужой человек в админку не попадёт.
+
+**9. Проверка.** Откройте на телефоне `https://usta-admin.<имя>.workers.dev/admin/`. Cloudflare попросит e-mail и пришлёт код. После входа откроется панель.
+
+## Подключить сайт на Vercel
+
+Сначала отправьте изменения проекта в `main`.
+
+Затем Vercel → проект → **Settings → Environment Variables**:
+
+| Переменная | Значение | Когда ставить |
+|---|---|---|
+| `ADMIN_PANEL_URL` | `https://usta-admin.<имя>.workers.dev/admin/` | сразу: `/admin` на сайте будет вести в панель |
+| `SITE_API_URL` | `https://usta-api.<имя>.workers.dev` | **только после того, как в облачной админке появятся работы** |
+
+После изменения переменных нажмите **Redeploy**.
+
+**Важно:** с `SITE_API_URL` сайт показывает только опубликованные работы из админки. Если поставить его при пустой базе, каталог на сайте станет пустым. 19 встроенных работ пока перенесены только в локальную админку (см. `docs/ADMIN.md`). Перенос их в облако — следующий шаг.
+
+## Обновление после изменений в коде
+
+```powershell
+npm run cf:migrate   # если появились новые файлы в migrations/
+npm run cf:deploy
+```

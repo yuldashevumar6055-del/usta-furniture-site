@@ -388,7 +388,7 @@ export async function weeklyDatabaseExport(d: Deps, backup: ObjectStore) {
 }
 
 // ---------- Cloudflare Worker entry (needs the Workers runtime; covered by Level 1b tests) ----------
-interface Env extends AuthEnv { DB: D1Like; ORIGINALS: R2Like; PUBLIC_IMAGES: R2Like; BACKUP?: R2Like; TELEGRAM_BOT_TOKEN?: string; TELEGRAM_CHAT_ID?: string; TELEGRAM_API_BASE?: string; ORIGINALS_STRIP_GPS?: string; PUBLIC_MEDIA_BASE?: string; ALLOWED_ORIGINS?: string }
+interface Env extends AuthEnv { DB: D1Like; ORIGINALS: R2Like; PUBLIC_IMAGES: R2Like; BACKUP?: R2Like; TELEGRAM_BOT_TOKEN?: string; TELEGRAM_CHAT_ID?: string; TELEGRAM_API_BASE?: string; ORIGINALS_STRIP_GPS?: string; PUBLIC_MEDIA_BASE?: string; ALLOWED_ORIGINS?: string; PUBLIC_ONLY?: string }
 let jwksCache: { at: number; keys: Jwk[] } | null = null;
 function build(env: Env, ctx?: { waitUntil(p: Promise<unknown>): void }): Deps {
   return {
@@ -406,6 +406,13 @@ function build(env: Env, ctx?: { waitUntil(p: Promise<unknown>): void }): Deps {
   };
 }
 export default {
-  fetch: (req: Request, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) => createApp(build(env, ctx)).fetch(req),
+  fetch: (req: Request, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) => {
+    // The public Worker (PUBLIC_ONLY=1) has no Cloudflare Access in front of it, so it does not offer the admin API at all.
+    // Admin requests go only to the separate, Access-protected admin Worker.
+    if (env.PUBLIC_ONLY === "1" && new URL(req.url).pathname.startsWith("/api/admin/")) {
+      return new Response(JSON.stringify({ error: "not_found" }), { status: 404, headers: { "content-type": "application/json" } });
+    }
+    return createApp(build(env, ctx)).fetch(req);
+  },
   scheduled: (_e: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) => ctx.waitUntil(runScheduled(build(env, ctx))),
 };

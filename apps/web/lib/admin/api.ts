@@ -2,9 +2,12 @@
 // messages come back in Uzbek or Russian, ready to show as they are.
 import type { AdminLang } from "./texts";
 
-/** API address. Production: set NEXT_PUBLIC_ADMIN_API_URL. Local `next dev`: the local server from `npm run admin:api`. */
-export const ADMIN_API_URL = (process.env.NEXT_PUBLIC_ADMIN_API_URL?.trim()
-  || (process.env.NODE_ENV === "development" ? "http://localhost:8787" : "")).replace(/\/+$/, "");
+/** API address. Production: set NEXT_PUBLIC_ADMIN_API_URL. Local `next dev`: the local server from `npm run admin:api`.
+ * "same-origin": the panel is served by the API Worker itself (scripts/build-admin.mjs), so requests go to the page's own address. */
+const configuredApiUrl = process.env.NEXT_PUBLIC_ADMIN_API_URL?.trim();
+export const ADMIN_API_URL = configuredApiUrl === "same-origin" && typeof window !== "undefined"
+  ? window.location.origin
+  : (configuredApiUrl || (process.env.NODE_ENV === "development" ? "http://localhost:8787" : "")).replace(/\/+$/, "");
 
 const TOKEN_KEY = "usta_admin_dev_token";
 
