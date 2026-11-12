@@ -243,10 +243,13 @@ export function getContactLinks() {
   const phone = process.env.NEXT_PUBLIC_CONTACT_PHONE?.trim() ?? "";
   const telegram = process.env.NEXT_PUBLIC_TELEGRAM_URL?.trim() ?? "";
   const whatsapp = process.env.NEXT_PUBLIC_WHATSAPP_URL?.trim() ?? "";
+  const telegramUrl = /^https:\/\/t\.me\/[A-Za-z0-9_]+$/.test(telegram) ? telegram : "";
   return {
     phone: phone ? `tel:${phone.replace(/[^\d+]/g, "")}` : "",
     phoneLabel: phone,
-    telegram: /^https:\/\/t\.me\/[A-Za-z0-9_]+$/.test(telegram) ? telegram : "",
+    telegram: telegramUrl,
+    // Shown next to the link: the real user name from the address, e.g. "https://t.me/usta" -> "@usta".
+    telegramLabel: telegramUrl ? `@${telegramUrl.slice("https://t.me/".length)}` : "",
     whatsapp: /^https:\/\/wa\.me\/\d+$/.test(whatsapp) ? whatsapp : "",
   };
 }
