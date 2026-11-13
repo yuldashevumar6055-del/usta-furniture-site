@@ -36,7 +36,10 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
             <p className="eyebrow">{t.heroEyebrow}</p>
             <h1>{t.heroTitle}</h1>
             <p className="hero-intro">{t.heroText}</p>
-            <Link className="button button-dark" href={`/${locale}/projects`}>{t.viewProjects}</Link>
+            <div className="hero-actions">
+              <Link className="button button-dark" href={`/${locale}/projects`}>{t.viewProjects}</Link>
+              <Link className="button button-ghost" href={`/${locale}#contact`}>{t.startProject}</Link>
+            </div>
           </div>
           <div className="hero-bottom">
             <div className="hero-benefits">
@@ -67,12 +70,18 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           </div>
           <ul className="category-list">
             {categories.map((category) => {
-              const count = projects.filter((project) => project.category === category.id).length;
+              const inCategory = projects.filter((project) => project.category === category.id);
+              const cover = inCategory.find((project) => project.photos[0])?.photos[0];
               return (
                 <li key={category.id}>
                   <Link href={`/${locale}/projects?category=${category.id}`}>
-                    <span>{category.title[locale]}</span>
-                    <small>{count}</small>
+                    <div className="category-image">
+                      {cover && <SiteImage className="category-photo" photo={cover} alt="" decorative fill sizes="(max-width: 760px) 50vw, 33vw" />}
+                    </div>
+                    <span className="category-copy">
+                      <span>{category.title[locale]}</span>
+                      <small>{inCategory.length}</small>
+                    </span>
                   </Link>
                 </li>
               );

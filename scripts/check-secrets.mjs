@@ -16,6 +16,13 @@ const PATTERNS = [
   ["password assignment", /\b(?:password|passwd|secret)\s*[:=]\s*["'][^"'\s]{8,}["']/i],
 ];
 const ALLOWED_FILES = new Set([".dev.vars.example", ".env.example"]);
+// A Next.js .env file that holds only NEXT_PUBLIC_* values is not secret: those values are built into the public
+// pages anyway (e.g. the contact phone and Telegram link in apps/web/.env.local). Any other line makes it a secret file.
+const PUBLIC_ONLY_LINE = /^NEXT_PUBLIC_[A-Z0-9_]+=/;
+function isPublicOnlyEnv(path) {
+  const lines = readFileSync(path, "utf8").replace(/^﻿/, "").split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+  return lines.every((l) => PUBLIC_ONLY_LINE.test(l));
+}
 export function scan(root = ROOT) {
   const hits = [];
   const walk = (dir) => {
@@ -25,7 +32,7 @@ export function scan(root = ROOT) {
       if (st.isDirectory()) { walk(p); continue; }
       if (st.size > 2_000_000 || /\.(png|jpe?g|webp|zip|ico)$/i.test(name)) continue;
       const rel = relative(root, p).replaceAll("\\", "/");
-      if (name === ".dev.vars" || /^\.env(\.|$)/.test(name) && !ALLOWED_FILES.has(name)) hits.push([rel, "secret file present in project folder"]);
+      if (name === ".dev.vars" || /^\.env(\.|$)/.test(name) && !ALLOWED_FILES.has(name) && !isPublicOnlyEnv(p)) hits.push([rel, "secret file present in project folder"]);
       if (ALLOWED_FILES.has(name)) continue;
       const text = readFileSync(p, "utf8");
       for (const [label, re] of PATTERNS) if (re.test(text)) hits.push([rel, label]);

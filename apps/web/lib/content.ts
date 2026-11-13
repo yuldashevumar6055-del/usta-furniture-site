@@ -173,7 +173,7 @@ export const copy = {
     brand: "USTA",
     nav: { home: "Bosh sahifa", projects: "Loyihalar", categories: "Kategoriyalar", about: "Biz haqimizda", contact: "Bog‘lanish" },
     heroEyebrow: "Buyurtma asosida mebel · O‘zbekiston",
-    heroTitle: "Makoningizga ilhom beruvchi mebel yaratamiz.",
+    heroTitle: "Makoningizga ilhom beruvchi mebel tayyorlab beramiz.",
     heroText: "Mukammal sifat. Sizga mos individual yechimlar.",
     viewProjects: "Loyihalarni ko‘rish", startProject: "Loyihani muhokama qilish",
     introLabel: "Ustaxona haqida", introTitle: "Yaxshi mebel — kundalik hayotning bir qismi.",

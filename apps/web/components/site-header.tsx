@@ -1,16 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Locale } from "@/lib/content";
 import { copy } from "@/lib/content";
 import { LanguageSwitcher } from "./language-switcher";
 
 export function SiteHeader({ locale, overlay = false }: { locale: Locale; overlay?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const t = copy[locale];
+  // The transparent header over the hero turns into a solid sticky bar once the page is scrolled.
+  useEffect(() => {
+    if (!overlay) return;
+    const update = () => setScrolled(window.scrollY > 40);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, [overlay]);
+  const className = ["site-header", overlay && "site-header-overlay", overlay && (scrolled || open) && "is-scrolled"].filter(Boolean).join(" ");
   return (
-    <header className={overlay ? "site-header site-header-overlay" : "site-header"}>
+    <header className={className}>
       <div className="header-inner">
         <Link href={`/${locale}`} className="wordmark" aria-label={t.nav.home}>USTA</Link>
         <button className="menu-toggle" type="button" aria-expanded={open} aria-controls="primary-navigation" aria-label={locale === "uz" ? (open ? "Menyuni yopish" : "Menyuni ochish") : (open ? "Закрыть меню" : "Открыть меню")} onClick={() => setOpen(!open)}>

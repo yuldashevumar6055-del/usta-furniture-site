@@ -12,10 +12,12 @@ export function ProjectFilter({ locale, projects, categories, initialCategory = 
   return (
     <>
       <div className="filter-bar" role="group" aria-label={t.filterAll}>
-        <button type="button" aria-pressed={active === "all"} className={active === "all" ? "filter-button is-active" : "filter-button"} onClick={() => setActive("all")}>{t.filterAll}</button>
+        <button type="button" aria-pressed={active === "all"} className={active === "all" ? "filter-button filter-all is-active" : "filter-button filter-all"} onClick={() => setActive("all")}>
+          {t.filterAll}<small>{projects.length}</small>
+        </button>
         {categories.map((category) => (
           <button key={category.id} type="button" aria-pressed={active === category.id} className={active === category.id ? "filter-button is-active" : "filter-button"} onClick={() => setActive(category.id)}>
-            {category.title[locale]}
+            {category.title[locale]}<small>{projects.filter((project) => project.category === category.id).length}</small>
           </button>
         ))}
       </div>

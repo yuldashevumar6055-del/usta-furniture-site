@@ -37,6 +37,13 @@ test("the secret scanner really detects secrets (self-test with fictional values
   writeFileSync(join(dir, ".dev.vars"), "X=1");
   assert.deepEqual(scan(dir).map(([f, l]) => `${f}|${l}`).sort(), [".dev.vars|secret file present in project folder", "a.ts|Telegram bot token", "b.txt|private key block", "wrangler.jsonc|32-hex Cloudflare id"].sort());
 });
+test("the secret scanner allows a .env file only when every value is NEXT_PUBLIC_* (fictional values)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "scan-env-"));
+  writeFileSync(join(dir, ".env.local"), "# public contacts\r\nNEXT_PUBLIC_CONTACT_PHONE=+998000000000\r\n\r\nNEXT_PUBLIC_TELEGRAM_URL=https://t.me/example\r\n");
+  writeFileSync(join(dir, ".env.production"), "NEXT_PUBLIC_SITE_URL=https://example.test\nTELEGRAM_BOT_TOKEN=fake\n");
+  writeFileSync(join(dir, ".env"), "API_KEY=fake\n");
+  assert.deepEqual(scan(dir).map(([f, l]) => `${f}|${l}`).sort(), [".env.production|secret file present in project folder", ".env|secret file present in project folder"].sort());
+});
 test("Claude Code guardrails forbid deploying, logging in to Cloudflare and reading secret files", () => {
   const s = JSON.parse(read(".claude/settings.json")); const deny: string[] = s.permissions.deny.join("\n") as never;
   for (const must of ["wrangler deploy", "wrangler login", "wrangler publish", ".dev.vars", "wrangler r2 object delete"]) assert.match(String(deny), new RegExp(must.replace(".", "\\.")), `${must} not denied`);
