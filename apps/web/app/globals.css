@@ -313,7 +313,8 @@ button { color: inherit; }
   .featured-section .section-heading { align-items: flex-end; gap: 12px; }
   .featured-section .section-heading h2 { font-size: clamp(36px, 9.5vw, 48px); }
   .text-link { flex: 0 0 auto; font-size: 14px; }
-  .featured-grid { grid-template-columns: 1fr; gap: 27px; }
+  .featured-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 27px 12px; }
+  .featured-grid .project-card-copy h3 { font-size: 16px; }
   .project-card-copy { padding-top: 10px; }
   .project-card-copy h3 { font-size: 19px; }
   .project-card-copy p { margin-top: 5px; }
