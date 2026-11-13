@@ -22,7 +22,8 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   const heroPhoto = heroPhotoOf(data);
   // Works marked "show on the home page"; if none are marked yet, the newest ones.
   const marked = projects.filter((project) => project.featured);
-  const featured = (marked.length ? marked : projects).slice(0, 6);
+  // A short preview, not a second catalog: one row of 3 on wide screens, 2 on phones (the 3rd is hidden by CSS).
+  const featured = (marked.length ? marked : projects).slice(0, 3);
   return (
     <>
       <SiteHeader locale={locale} overlay />

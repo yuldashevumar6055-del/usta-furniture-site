@@ -315,6 +315,7 @@ button { color: inherit; }
   .text-link { flex: 0 0 auto; font-size: 14px; }
   .featured-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 27px 12px; }
   .featured-grid .project-card-copy h3 { font-size: 16px; }
+  .featured-grid .project-card:nth-child(n+3) { display: none; }
   .project-card-copy { padding-top: 10px; }
   .project-card-copy h3 { font-size: 19px; }
   .project-card-copy p { margin-top: 5px; }
