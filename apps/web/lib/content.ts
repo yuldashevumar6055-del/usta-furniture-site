@@ -243,7 +243,8 @@ export function getContactLinks() {
   const phone = process.env.NEXT_PUBLIC_CONTACT_PHONE?.trim() ?? "";
   const telegram = process.env.NEXT_PUBLIC_TELEGRAM_URL?.trim() ?? "";
   const whatsapp = process.env.NEXT_PUBLIC_WHATSAPP_URL?.trim() ?? "";
-  const telegramUrl = /^https:\/\/t\.me\/[A-Za-z0-9_]+$/.test(telegram) ? telegram : "";
+  const telegramUser = telegramUserName(telegram);
+  const telegramUrl = telegramUser ? `https://t.me/${telegramUser}` : "";
   return {
     phone: phone ? `tel:${phone.replace(/[^\d+]/g, "")}` : "",
     phoneLabel: phone,
@@ -252,4 +253,17 @@ export function getContactLinks() {
     telegramLabel: telegramUrl ? `@${telegramUrl.slice("https://t.me/".length)}` : "",
     whatsapp: /^https:\/\/wa\.me\/\d+$/.test(whatsapp) ? whatsapp : "",
   };
+}
+
+/**
+ * The Telegram user name from whatever the owner typed in the setting: "https://t.me/name", "t.me/name",
+ * "http://telegram.me/name/", "@name" or just "name". Returns "" for anything that is not a plain user name,
+ * so a mistyped value hides the link instead of producing a broken one.
+ */
+export function telegramUserName(value: string): string {
+  const name = value.trim()
+    .replace(/^(?:https?:\/\/)?(?:www\.)?(?:t|telegram)\.me\//i, "")
+    .replace(/^@/, "")
+    .replace(/\/+$/, "");
+  return /^[A-Za-z0-9_]{3,32}$/.test(name) ? name : "";
 }
