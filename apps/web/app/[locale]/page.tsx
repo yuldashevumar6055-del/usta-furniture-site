@@ -1,144 +1,66 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ContactActions } from "@/components/contact-actions";
-import { InquiryForm } from "@/components/inquiry-form";
-import { ProjectCard } from "@/components/project-card";
-import { SiteFooter } from "@/components/site-footer";
-import { SiteHeader } from "@/components/site-header";
-import { SiteImage } from "@/components/site-image";
-import { copy, type Locale } from "@/lib/content";
-import { getSiteData, heroPhotoOf } from "@/lib/site-data";
+import { Cormorant_Garamond, JetBrains_Mono, Manrope } from "next/font/google";
+import { Experience, type HomeCategory, type HomeData, type HomePhoto, type HomeWork } from "@/components/home/experience";
+import { getContactLinks, type Locale } from "@/lib/content";
+import { getSiteData, type SitePhoto, type SiteProject } from "@/lib/site-data";
+import "./home.css";
 
 // Re-check the works from the admin panel every 60 s (Next.js needs a literal here; same value as REVALIDATE_SECONDS).
 export const revalidate = 60;
+
+const display = Cormorant_Garamond({ subsets: ["latin", "cyrillic"], weight: ["300", "400", "500"], style: ["normal", "italic"], variable: "--px-display", display: "swap" });
+const body = Manrope({ subsets: ["latin", "cyrillic"], weight: ["400", "500", "600"], variable: "--px-body", display: "swap" });
+const mono = JetBrains_Mono({ subsets: ["latin", "cyrillic"], weight: ["400"], variable: "--px-mono", display: "swap" });
+
+const ratioOf = (photo: SitePhoto) => (photo.width && photo.height ? `${photo.width} / ${photo.height}` : "4 / 3");
+const toPhoto = (photo: SitePhoto, locale: Locale): HomePhoto => ({ src: photo.src, srcSet: photo.srcSet, alt: photo.alt[locale], ratio: ratioOf(photo) });
+const coverOf = (project: SiteProject) => project.photos[0];
 
 export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale: rawLocale } = await params;
   if (rawLocale !== "uz" && rawLocale !== "ru") notFound();
   const locale: Locale = rawLocale;
-  const t = copy[locale];
-  const data = await getSiteData();
-  const { projects, categories } = data;
-  const heroPhoto = heroPhotoOf(data);
+  const { projects, categories } = await getSiteData();
+  const withPhoto = projects.filter((p) => coverOf(p));
+
   // Works marked "show on the home page"; if none are marked yet, the newest ones.
-  const marked = projects.filter((project) => project.featured);
-  // A short preview, not a second catalog: one row of 3 on wide screens, 2 on phones (the 3rd is hidden by CSS).
-  const featured = (marked.length ? marked : projects).slice(0, 3);
+  const marked = withPhoto.filter((p) => p.featured);
+  const featured = (marked.length ? marked : withPhoto).slice(0, 4);
+  const categoryTitle = (id: string) => categories.find((c) => c.id === id)?.short[locale] ?? "";
+  const works: HomeWork[] = featured.map((p) => ({
+    ...toPhoto(coverOf(p), locale),
+    alt: p.title[locale],
+    title: p.title[locale],
+    kind: categoryTitle(p.category),
+    href: `/${locale}/projects/${p.slug}`,
+  }));
+
+  // Category cards: the cover of the newest work in each category.
+  const cats: HomeCategory[] = categories.flatMap((category) => {
+    const cover = withPhoto.find((p) => p.category === category.id);
+    return cover ? [{ ...toPhoto(coverOf(cover), locale), alt: category.title[locale], title: category.title[locale], href: `/${locale}/projects?category=${category.id}` }] : [];
+  });
+
+  // Process and gallery pictures: covers of the works that are not already shown above, then the rest if there are few.
+  const used = new Set(featured.map((p) => p.id));
+  const rest = [...withPhoto.filter((p) => !used.has(p.id)), ...withPhoto.filter((p) => used.has(p.id))];
+  const pic = (p: SiteProject): HomePhoto => ({ ...toPhoto(coverOf(p), locale), alt: p.title[locale] });
+  const craft = rest.slice(0, 4).map(pic);
+  const galleryPool = rest.slice(4, 16).map(pic);
+  const pool = galleryPool.length >= 6 ? galleryPool : rest.map(pic);
+  const gallery: HomePhoto[][] = [[], [], []];
+  pool.forEach((p, i) => gallery[i % 3].push(p));
+  // The big picture in "about" is the first one of the first column.
+  if (!gallery[0].length && rest[0]) gallery[0].push(pic(rest[0]));
+
+  const links = getContactLinks();
+  const data: HomeData = {
+    works, categories: cats, craft, gallery,
+    contacts: { phone: links.phone, phoneLabel: links.phoneLabel, telegram: links.telegram, telegramLabel: links.telegramLabel, whatsapp: links.whatsapp },
+  };
   return (
-    <>
-      <SiteHeader locale={locale} overlay />
-      <main>
-        <section className="hero">
-          <div className="hero-image">
-            {heroPhoto && <SiteImage className="hero-photo" photo={heroPhoto} alt={heroPhoto.alt[locale]} fill priority sizes="100vw" />}
-          </div>
-          <div className="hero-shade" />
-          <div className="hero-content">
-            <p className="eyebrow">{t.heroEyebrow}</p>
-            <h1>{t.heroTitle}</h1>
-            <p className="hero-intro">{t.heroText}</p>
-            <div className="hero-actions">
-              <Link className="button button-dark" href={`/${locale}/projects`}>{t.viewProjects}</Link>
-              <Link className="button button-ghost" href={`/${locale}#contact`}>{t.startProject}</Link>
-            </div>
-          </div>
-          <div className="hero-bottom">
-            <div className="hero-benefits">
-              {t.reasons.map((reason, index) => (
-                <article className="hero-benefit" key={reason.title}>
-                  <BenefitIcon index={index} />
-                  <div><h2>{reason.title}</h2><p>{reason.text}</p></div>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="intro-section page-width" id="about">
-          <p className="eyebrow">{t.introLabel}</p>
-          <div className="intro-copy">
-            <h2>{t.introTitle}</h2>
-            <p>{t.introText}</p>
-          </div>
-        </section>
-
-        <section className="categories-section page-width" id="categories">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">{t.categoriesLabel}</p>
-              <h2>{t.categoriesTitle}</h2>
-            </div>
-          </div>
-          <ul className="category-list">
-            {categories.map((category) => {
-              const inCategory = projects.filter((project) => project.category === category.id);
-              const cover = inCategory.find((project) => project.photos[0])?.photos[0];
-              return (
-                <li key={category.id}>
-                  <Link href={`/${locale}/projects?category=${category.id}`}>
-                    <div className="category-image">
-                      {cover && <SiteImage className="category-photo" photo={cover} alt="" decorative fill sizes="(max-width: 760px) 50vw, 33vw" />}
-                    </div>
-                    <span className="category-copy">
-                      <span>{category.title[locale]}</span>
-                      <small>{inCategory.length}</small>
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        <section className="featured-section">
-          <div className="page-width">
-            <div className="section-heading">
-              <div>
-                <p className="eyebrow">{t.featuredLabel}</p>
-                <h2>{t.featuredTitle}</h2>
-              </div>
-              <Link className="text-link" href={`/${locale}/projects`}>{t.allProjects}</Link>
-            </div>
-            <div className="featured-grid">
-              {featured.map((project) => <ProjectCard key={project.id} project={project} categories={categories} locale={locale} />)}
-            </div>
-          </div>
-        </section>
-
-        <section className="process-section page-width" id="process">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">{t.processLabel}</p>
-              <h2>{t.processTitle}</h2>
-            </div>
-          </div>
-          <ol className="process-steps">
-            {t.steps.map((step, index) => (
-              <li key={step}><span>{String(index + 1).padStart(2, "0")}</span><p>{step}</p></li>
-            ))}
-          </ol>
-        </section>
-
-        <section className="contact-section page-width" id="contact">
-          <div className="contact-heading">
-            <p className="eyebrow"><span />{t.contactLabel}</p>
-            <h2>{t.contactTitle}</h2><p>{t.contactText}</p>
-            <ContactActions locale={locale} />
-          </div>
-          <InquiryForm locale={locale} />
-        </section>
-      </main>
-      <SiteFooter locale={locale} />
-    </>
+    <div className={`${display.variable} ${body.variable} ${mono.variable}`}>
+      <Experience key={locale} locale={locale} data={data} />
+    </div>
   );
-}
-
-function BenefitIcon({ index }: { index: number }) {
-  const icons = [
-    <path key="diamond" d="M12 3 2.5 9l9.5 12 9.5-12L12 3Zm-9.5 6h19M12 21 8 9l4-6 4 6-4 12Z" />,
-    <path key="ruler" d="m4 17 13-13 4 4L8 21l-4-4Zm3-3 2 2m1-5 2 2m1-5 2 2m1-5 2 2" />,
-    <path key="shield" d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Zm-4-10 3 3 5-6" />,
-    <path key="headset" d="M4 13v-2a8 8 0 0 1 16 0v2m-16-1H3v6h4v-6H4Zm16 0h1v6h-4v-6h3Zm-3 8c-1 1-2 1-4 1" />,
-  ];
-  return <svg className="benefit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icons[index % icons.length]}</svg>;
 }
