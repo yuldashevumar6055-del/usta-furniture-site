@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { Cormorant_Garamond, JetBrains_Mono, Manrope } from "next/font/google";
-import { Experience, type HomeCategory, type HomeData, type HomePhoto, type HomeWork } from "@/components/home/experience";
+import { Experience, type HomeData, type HomePhoto, type HomeWork } from "@/components/home/experience";
 import { getContactLinks, type Locale } from "@/lib/content";
 import { getSiteData, type SitePhoto, type SiteProject } from "@/lib/site-data";
 import "./home.css";
@@ -35,27 +35,17 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     href: `/${locale}/projects/${p.slug}`,
   }));
 
-  // Category cards: the cover of the newest work in each category.
-  const cats: HomeCategory[] = categories.flatMap((category) => {
-    const cover = withPhoto.find((p) => p.category === category.id);
-    return cover ? [{ ...toPhoto(coverOf(cover), locale), alt: category.title[locale], title: category.title[locale], href: `/${locale}/projects?category=${category.id}` }] : [];
-  });
-
-  // Process and gallery pictures: covers of the works that are not already shown above, then the rest if there are few.
+  // Process pictures and the big "about" picture: covers of the works that are not already shown above.
   const used = new Set(featured.map((p) => p.id));
   const rest = [...withPhoto.filter((p) => !used.has(p.id)), ...withPhoto.filter((p) => used.has(p.id))];
   const pic = (p: SiteProject): HomePhoto => ({ ...toPhoto(coverOf(p), locale), alt: p.title[locale] });
   const craft = rest.slice(0, 4).map(pic);
-  const galleryPool = rest.slice(4, 16).map(pic);
-  const pool = galleryPool.length >= 6 ? galleryPool : rest.map(pic);
-  const gallery: HomePhoto[][] = [[], [], []];
-  pool.forEach((p, i) => gallery[i % 3].push(p));
-  // The big picture in "about" is the first one of the first column.
-  if (!gallery[0].length && rest[0]) gallery[0].push(pic(rest[0]));
+  const aboutPhoto = rest[4] ? pic(rest[4]) : rest[0] ? pic(rest[0]) : null;
+  const areaCount = categories.filter((c) => withPhoto.some((p) => p.category === c.id)).length;
 
   const links = getContactLinks();
   const data: HomeData = {
-    works, categories: cats, craft, gallery,
+    works, areaCount, aboutPhoto, craft,
     contacts: { phone: links.phone, phoneLabel: links.phoneLabel, telegram: links.telegram, telegramLabel: links.telegramLabel, whatsapp: links.whatsapp },
   };
   return (

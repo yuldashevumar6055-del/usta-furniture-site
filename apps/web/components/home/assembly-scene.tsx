@@ -2,7 +2,7 @@
 
 // The 3D half of the hero. It owns no animation logic: every frame it copies the scroll-driven Stage (see sideboard.ts)
 // onto real meshes, the camera and the lights.
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
@@ -259,7 +259,7 @@ function Sideboard({ stage, onReady, labels }: { stage: Stage; onReady?: () => v
       <hemisphereLight ref={hemi} args={["#fff4e2", "#3a2c20", 0.1]} />
       <spotLight
         ref={spot} position={[1.6, 6.2, 3.6]} angle={0.62} penumbra={0.95} decay={2} intensity={260} color="#ffe2bd"
-        castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={6}
+        castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={6}
       />
       <directionalLight ref={sun} position={[-3.5, 4.5, 4]} intensity={0} color="#fff1dd" />
       <directionalLight ref={rim} position={[-2.5, 3, -5]} intensity={1.5} color="#b9cdf5" />
@@ -279,11 +279,23 @@ function Sideboard({ stage, onReady, labels }: { stage: Stage; onReady?: () => v
 export default function AssemblyScene({ stage, unit, onReady }: { stage: Stage; unit: string; onReady?: () => void }) {
   const w = useRef<HTMLSpanElement>(null), h = useRef<HTMLSpanElement>(null);
   const labels = useMemo(() => ({ w, h }), []);
+  // Draw only while the scene is on screen: once the visitor scrolls past the hero, the GPU rests and the rest of the
+  // page scrolls smoothly (an always-running canvas costs every frame, also on phones).
+  const box = useRef<HTMLDivElement>(null);
+  const [onScreen, setOnScreen] = useState(true);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setOnScreen(e.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   return (
-    <>
+    <div ref={box} style={{ position: "absolute", inset: 0 }}>
     <Canvas
+      frameloop={onScreen ? "always" : "never"}
       shadows="percentage"
-      dpr={[1, 1.75]}
+      dpr={[1, 1.5]}
       gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
       camera={{ fov: 30, near: 0.1, far: 80, position: [-6, 4, 10] }}
       style={{ pointerEvents: "none" }}
@@ -293,6 +305,6 @@ export default function AssemblyScene({ stage, unit, onReady }: { stage: Stage; 
     </Canvas>
     <span ref={w} className="px-dim">{mm(OVERALL.width, unit)}</span>
     <span ref={h} className="px-dim">{mm(OVERALL.height, unit)}</span>
-    </>
+    </div>
   );
 }

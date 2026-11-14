@@ -17,12 +17,13 @@ const AssemblyScene = dynamic(() => import("./assembly-scene"), { ssr: false });
 
 export interface HomePhoto { src: string; srcSet?: string; alt: string; ratio: string }
 export interface HomeWork extends HomePhoto { title: string; kind: string; href: string }
-export interface HomeCategory extends HomePhoto { title: string; href: string }
 export interface HomeData {
   works: HomeWork[];
-  categories: HomeCategory[];
+  /** Number of categories that have at least one work (shown in the "about" figures). */
+  areaCount: number;
+  /** The big picture in "about". */
+  aboutPhoto: HomePhoto | null;
   craft: HomePhoto[];
-  gallery: HomePhoto[][];
   contacts: { phone: string; phoneLabel: string; telegram: string; telegramLabel: string; whatsapp: string };
 }
 
@@ -72,7 +73,7 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
     let lenis: Lenis | null = null;
     const raf = (time: number) => lenis?.raf(time * 1000);
     if (!reduce) {
-      lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.9 });
+      lenis = new Lenis({ lerp: 0.12, wheelMultiplier: 1 });
       lenis.on("scroll", ScrollTrigger.update);
       gsap.ticker.add(raf);
       gsap.ticker.lagSmoothing(0);
@@ -149,21 +150,7 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
         gsap.fromTo(photo, { scale: 1.22, yPercent: -5 }, { scale: 1.04, yPercent: 5, ease: "none", scrollTrigger: { trigger: work, start: "top bottom", end: "bottom top", scrub: true } });
       });
 
-      const mm = gsap.matchMedia();
-      // ---- 4. Categories: vertical scroll moves the track sideways (desktop). Phones swipe natively. ----
-      mm.add("(min-width: 861px)", () => {
-        const track = q(".px-cats-track")[0] as HTMLElement;
-        const distance = () => Math.max(0, track.scrollWidth - window.innerWidth);
-        gsap.timeline({ scrollTrigger: { trigger: q(".px-cats")[0], start: "top top", end: () => "+=" + distance(), scrub: 0.8, pin: true, invalidateOnRefresh: true } })
-          .to(track, { x: () => -distance(), ease: "none" }, 0)
-          .to(q(".px-cats-bar i"), { scaleX: 1, ease: "none" }, 0);
-        // ---- 6. Gallery: the middle column travels against the outer two ----
-        q(".px-gallery-col").forEach((col, i) => {
-          gsap.fromTo(col, { yPercent: i === 1 ? -9 : 5 }, { yPercent: i === 1 ? 5 : -7, ease: "none", scrollTrigger: { trigger: q(".px-gallery-grid")[0], start: "top bottom", end: "bottom top", scrub: true } });
-        });
-      });
-
-      // ---- 5. Craft: the line grows with the reader; the photo on the left follows the active step ----
+      // ---- 4. Craft: the line grows with the reader; the photo on the left follows the active step ----
       gsap.to(q(".px-steps-line i"), { scaleY: 1, ease: "none", scrollTrigger: { trigger: q(".px-craft-steps")[0], start: "top 62%", end: "bottom 62%", scrub: 0.5 } });
       const shots = q(".px-craft-shot");
       q(".px-craft-step").forEach((step, i) => {
@@ -176,7 +163,7 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
         });
       });
 
-      // ---- 7. Contact ----
+      // ---- 5. Contact ----
       gsap.to(q(".px-wordmark span"), { y: 0, stagger: 0.08, duration: 1.1, ease: "expo.out", scrollTrigger: { trigger: q(".px-wordmark")[0], start: "top 94%" } });
     }, el);
 
@@ -213,11 +200,11 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
   if (contacts.telegram) contactItems.push({ label: c.telegram, value: contacts.telegramLabel, href: contacts.telegram });
   if (contacts.whatsapp) contactItems.push({ label: c.whatsapp, value: "WhatsApp", href: contacts.whatsapp });
 
-  const navItems: [string, string][] = [["#about", t.nav.about], ["#works", t.nav.works], ["#categories", t.nav.categories], ["#craft", t.nav.craft], ["#gallery", t.nav.gallery]];
+  const navItems: [string, string][] = [["#about", t.nav.about], ["#works", t.nav.works], ["#craft", t.nav.craft]];
   const stats = [
     { n: t.stats.since, text: t.stats.sinceText },
     { n: t.stats.projects, text: t.stats.projectsText },
-    { n: String(data.categories.length), text: t.stats.areasText },
+    { n: String(data.areaCount), text: t.stats.areasText },
   ];
 
   return (
@@ -283,7 +270,7 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
             <p className="px-label px-mono"><span>01</span>{t.aboutLabel}</p>
             <p className="px-statement">{c.introText.split(" ").map((w, i) => <span className="w" key={i}>{w} </span>)}</p>
             <div className="px-about-grid">
-              {data.gallery[0]?.[0] && <figure className="px-about-photo px-parallax"><Photo photo={data.gallery[0][0]} sizes="(max-width: 860px) 100vw, 60vw" /></figure>}
+              {data.aboutPhoto && <figure className="px-about-photo px-parallax"><Photo photo={data.aboutPhoto} sizes="(max-width: 860px) 100vw, 60vw" /></figure>}
               <div className="px-about-side">
                 <p className="px-rise">{t.aboutSide}</p>
                 <dl className="px-stats">
@@ -320,35 +307,11 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
           </div>
         </section>
 
-        {/* 4. Categories */}
-        <section className="px-cats" id="categories" aria-label={t.categoriesLabel}>
-          <div className="px-cats-inner">
-            <div className="px-cats-head">
-              <div>
-                <p className="px-label px-mono"><span>03</span>{t.categoriesLabel}</p>
-                <h2>{t.categoriesTitle} <em>{t.categoriesTitleEm}</em></h2>
-              </div>
-              <p>{t.categoriesText}</p>
-            </div>
-            <div className="px-cats-scroller">
-              <div className="px-cats-track">
-                {data.categories.map((cat, i) => (
-                  <Link className="px-cat" key={cat.href} href={cat.href}>
-                    <div className="px-cat-img"><Photo photo={cat} sizes="(max-width: 860px) 74vw, 26vw" /></div>
-                    <div className="px-cat-cap"><span className="px-mono">{pad(i + 1)}</span><h3>{cat.title}</h3></div>
-                  </Link>
-                ))}
-              </div>
-            </div>
-            <div className="px-cats-bar" aria-hidden="true"><i /></div>
-          </div>
-        </section>
-
-        {/* 5. Craft */}
+        {/* 4. Craft */}
         <section className="px-craft" id="craft" aria-label={t.craftLabel}>
           <div className="px-wrap px-craft-grid">
             <div className="px-craft-side">
-              <p className="px-label px-mono"><span>04</span>{t.craftLabel}</p>
+              <p className="px-label px-mono"><span>03</span>{t.craftLabel}</p>
               <h2>{t.craftTitle} <em>{t.craftTitleEm}</em></h2>
               <div className="px-craft-shots" aria-hidden="true">
                 {data.craft.map((p, i) => <img className={`px-craft-shot${i === 0 ? " is-on" : ""}`} key={p.src} loading="lazy" src={p.src} srcSet={p.srcSet} sizes="420px" alt="" />)}
@@ -368,27 +331,10 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
           </div>
         </section>
 
-        {/* 6. Gallery */}
-        <section className="px-gallery" id="gallery" aria-label={t.galleryLabel}>
-          <div className="px-wrap">
-            <div className="px-head">
-              <p className="px-label px-mono"><span>05</span>{t.galleryLabel}</p>
-              <h2>{t.galleryTitle} <em>{t.galleryTitleEm}</em></h2>
-            </div>
-          </div>
-          <div className="px-gallery-grid">
-            {data.gallery.map((col, i) => (
-              <div className="px-gallery-col" key={i}>
-                {col.map((p) => <figure key={p.src} style={{ aspectRatio: p.ratio }}><Photo photo={p} sizes="(max-width: 860px) 50vw, 33vw" /></figure>)}
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* 7. Contact */}
+        {/* 5. Contact */}
         <section className="px-contact" id="contact" aria-label={t.contactLabel}>
           <div className="px-wrap">
-            <p className="px-label px-mono"><span>06</span>{t.contactLabel}</p>
+            <p className="px-label px-mono"><span>04</span>{t.contactLabel}</p>
             <div className="px-contact-grid">
               <div>
                 <h2>{c.contactTitle}</h2>

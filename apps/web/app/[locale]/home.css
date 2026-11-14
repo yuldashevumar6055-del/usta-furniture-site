@@ -124,7 +124,7 @@ html.lenis { scroll-behavior: auto !important; }
 .px-label::after { content: ""; flex: 0 0 44px; height: 1px; background: currentColor; opacity: .5; order: 1; }
 .px-label span { order: 0; }
 .px-head { margin-bottom: clamp(48px, 9vh, 110px); }
-.px-head h2, .px-cats-head h2, .px-craft-side h2 { margin-top: 22px; font: 300 clamp(36px, 5.2vw, 84px)/1 var(--display); letter-spacing: -.02em; max-width: 16ch; }
+.px-head h2, .px-craft-side h2 { margin-top: 22px; font: 300 clamp(36px, 5.2vw, 84px)/1 var(--display); letter-spacing: -.02em; max-width: 16ch; }
 .px-head h2 em, .px-craft-side h2 em { color: var(--walnut); }
 
 /* ---------- 2. about ---------- */
@@ -170,34 +170,7 @@ html.lenis { scroll-behavior: auto !important; }
   .px-work-cap span:last-child { grid-column: 2; }
 }
 
-/* ---------- 4. categories ---------- */
-.px-cats { background: var(--night); color: #efe9df; overflow: hidden; }
-.px-cats-inner { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: clamp(84px, 11vh, 120px) 0 clamp(44px, 7vh, 72px); }
-.px-cats-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; padding: 0 var(--gutter) clamp(28px, 5vh, 52px); }
-.px-cats-head .px-label { color: #a59c8d; }
-.px-cats-head h2 em { color: #d9bd8c; }
-.px-cats-head > p { max-width: 34ch; font-size: 15px; color: #a59c8d; }
-.px-cats-track { display: flex; gap: clamp(14px, 2vw, 30px); padding: 0 var(--gutter); width: max-content; }
-.px-cat { display: block; flex: none; width: clamp(250px, 26vw, 420px); }
-.px-cat-img { aspect-ratio: 4 / 5; overflow: hidden; background: #26221f; }
-.px-cat-img img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.04); transition: transform 1.1s cubic-bezier(.2, .7, .2, 1); }
-.px-cat:hover .px-cat-img img { transform: scale(1.1); }
-.px-cat-cap { margin-top: 16px; display: flex; align-items: baseline; gap: 16px; }
-.px-cat-cap span { color: var(--brass); }
-.px-cat-cap h3 { font: 400 italic clamp(26px, 2.4vw, 38px)/1.1 var(--display); }
-.px-cats-bar { margin: clamp(28px, 5vh, 48px) var(--gutter) 0; height: 1px; background: #38322d; }
-.px-cats-bar i { display: block; height: 100%; background: var(--brass); transform-origin: 0 50%; transform: scaleX(0); }
-@media (max-height: 760px) and (min-width: 861px) { .px-cat { width: clamp(220px, 22vw, 320px); } }
-@media (max-width: 860px) {
-  .px-cats-inner { min-height: 0; padding: 96px 0 84px; }
-  .px-cats-head { flex-direction: column; align-items: flex-start; }
-  .px-cats-scroller { overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
-  .px-cats-scroller::-webkit-scrollbar { display: none; }
-  .px-cat { width: 74vw; scroll-snap-align: start; scroll-margin-left: var(--gutter); }
-  .px-cats-bar { display: none; }
-}
-
-/* ---------- 5. craft ---------- */
+/* ---------- 4. craft ---------- */
 .px-craft { background: var(--paper); padding: clamp(100px, 18vh, 210px) 0; }
 .px-craft-grid { display: grid; grid-template-columns: 5fr 6fr; gap: clamp(32px, 7vw, 120px); }
 .px-craft-side { position: sticky; top: 14vh; align-self: start; }
@@ -226,21 +199,7 @@ html.lenis { scroll-behavior: auto !important; }
   .px-craft-inline { display: block; margin-top: 22px; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; }
 }
 
-/* ---------- 6. gallery ---------- */
-.px-gallery { padding: clamp(100px, 17vh, 200px) 0 clamp(120px, 20vh, 240px); overflow: hidden; }
-.px-gallery-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(10px, 1.6vw, 26px); padding: 0 var(--gutter); align-items: start; }
-.px-gallery-col { display: grid; gap: clamp(10px, 1.6vw, 26px); }
-.px-gallery-col:nth-child(2) { margin-top: 12vh; }
-.px-gallery-col figure { overflow: hidden; background: #d8d0c2; }
-.px-gallery-col img { width: 100%; height: 100%; object-fit: cover; transition: transform 1.2s cubic-bezier(.2, .7, .2, 1); }
-.px-gallery-col figure:hover img { transform: scale(1.05); }
-@media (max-width: 860px) {
-  .px-gallery-grid { grid-template-columns: repeat(2, 1fr); }
-  .px-gallery-col:nth-child(3) { display: none; }
-  .px-gallery-col:nth-child(2) { margin-top: 44px; }
-}
-
-/* ---------- 7. contact ---------- */
+/* ---------- 5. contact ---------- */
 .px-contact { background: var(--walnut-deep); color: #efe9df; padding: clamp(100px, 18vh, 210px) 0 28px; }
 .px-contact .px-label { color: #b6a892; }
 .px-contact-grid { margin-top: clamp(28px, 5vh, 56px); display: grid; grid-template-columns: 7fr 5fr; gap: clamp(40px, 7vw, 120px); align-items: start; }
