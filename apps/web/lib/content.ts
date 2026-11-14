@@ -200,7 +200,7 @@ export const copy = {
     details: "Loyiha haqida", category: "Yo‘nalish",
     related: "O‘xshash yo‘nalishlar", back: "Loyihalarga qaytish", projectCta: "Shunga o‘xshash buyurtma",
     notFound: "Loyiha topilmadi", notFoundText: "Ushbu loyiha mavjud emas yoki manzil o‘zgargan.",
-    footerLine: "O‘lchov bilan yaratilgan. Uzoq xizmat qilish uchun tayyorlangan.",
+    footerLine: "O‘lchov bilan tayyorlangan. Uzoq yillar xizmat qilishga mo‘ljallangan.",
     footerLocation: "O‘zbekiston",
   },
   ru: {
