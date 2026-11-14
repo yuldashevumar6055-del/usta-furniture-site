@@ -15,6 +15,7 @@
     "web:typecheck": "npm --prefix apps/web run typecheck",
     "admin:api": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/admin-dev-server.ts",
     "admin:import": "node --experimental-strip-types --disable-warning=ExperimentalWarning --no-warnings=MODULE_TYPELESS_PACKAGE_JSON scripts/import-built-in-projects.ts",
+    "admin:import-folder": "node --experimental-strip-types --disable-warning=ExperimentalWarning --no-warnings=MODULE_TYPELESS_PACKAGE_JSON scripts/import-folder.ts",
     "setup:cloudflare-tools": "npm install --save-dev wrangler vitest @cloudflare/vitest-pool-workers typescript @cloudflare/workers-types",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "dev": "wrangler dev --local",
