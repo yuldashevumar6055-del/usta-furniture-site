@@ -38,7 +38,7 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 interface ApiVariant { width: number; url: string }
-interface ApiListItem { id: string; slug: string; title: string; description: string; category: string; featured?: boolean; cover: ApiVariant[] }
+interface ApiListItem { id: string; slug: string; title: string; description: string; category: string; published_at?: string; featured?: boolean; cover: ApiVariant[] }
 interface ApiDetail { id: string; slug: string; title: string; description: string; category: string; images: { id: string; variants: ApiVariant[] }[] }
 interface ApiCategory { id: number; slug: string; names: Record<string, string> }
 
@@ -57,14 +57,23 @@ function builtIn(): SiteData {
   };
 }
 
+/** The API returns at most this many works per request, so the site asks category by category. */
+const API_LIST_LIMIT = 60;
+const newestFirst = (a: ApiListItem, b: ApiListItem) =>
+  (b.published_at ?? "").localeCompare(a.published_at ?? "") || b.id.localeCompare(a.id);
+
+/** Published works of one language: one request per category (each category up to API_LIST_LIMIT), newest first. */
+async function listAll(lang: Locale, cats: ApiCategory[]): Promise<ApiListItem[]> {
+  const lists = await Promise.all(cats.map((c) =>
+    getJson<{ projects: ApiListItem[] }>(`/api/public/projects?lang=${lang}&category=${c.slug}&limit=${API_LIST_LIMIT}`)));
+  return lists.flatMap((l) => l.projects).sort(newestFirst);
+}
+
 /** All published works (newest first, as the API orders them) and the categories that have at least one work. */
 export const getSiteData = cache(async (): Promise<SiteData> => {
   if (!apiBase()) return builtIn();
-  const [cats, ...lists] = await Promise.all([
-    getJson<{ categories: ApiCategory[] }>("/api/public/categories"),
-    ...LOCALES.map((l) => getJson<{ projects: ApiListItem[] }>(`/api/public/projects?lang=${l}&limit=60`)),
-  ]);
-  const [uz, ru] = lists.map((l) => l.projects);
+  const cats = await getJson<{ categories: ApiCategory[] }>("/api/public/categories");
+  const [uz, ru] = await Promise.all(LOCALES.map((l) => listAll(l, cats.categories)));
   const ruById = new Map(ru.map((p) => [p.id, p]));
   const projects: SiteProject[] = uz.map((p) => {
     const r = ruById.get(p.id);
