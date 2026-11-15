@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { Cormorant_Garamond, JetBrains_Mono, Manrope } from "next/font/google";
 import { Experience, type HomeData, type HomePhoto, type HomeWork } from "@/components/home/experience";
-import { getContactLinks, type Locale } from "@/lib/content";
+import { getContactLinks, isLocale, type Locale } from "@/lib/content";
 import { getSiteData, type SitePhoto, type SiteProject } from "@/lib/site-data";
 import "./home.css";
 
@@ -18,7 +18,7 @@ const coverOf = (project: SiteProject) => project.photos[0];
 
 export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale: rawLocale } = await params;
-  if (rawLocale !== "uz" && rawLocale !== "ru") notFound();
+  if (!isLocale(rawLocale)) notFound();
   const locale: Locale = rawLocale;
   const { projects, categories } = await getSiteData();
   const withPhoto = projects.filter((p) => coverOf(p));
@@ -41,11 +41,10 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   const pic = (p: SiteProject): HomePhoto => ({ ...toPhoto(coverOf(p), locale), alt: p.title[locale] });
   const craft = rest.slice(0, 4).map(pic);
   const aboutPhoto = rest[4] ? pic(rest[4]) : rest[0] ? pic(rest[0]) : null;
-  const areaCount = categories.filter((c) => withPhoto.some((p) => p.category === c.id)).length;
 
   const links = getContactLinks();
   const data: HomeData = {
-    works, areaCount, aboutPhoto, craft,
+    works, aboutPhoto, craft,
     contacts: { phone: links.phone, phoneLabel: links.phoneLabel, telegram: links.telegram, telegramLabel: links.telegramLabel, whatsapp: links.whatsapp },
   };
   return (

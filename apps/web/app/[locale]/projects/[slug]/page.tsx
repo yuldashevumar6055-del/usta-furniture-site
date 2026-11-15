@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackButton } from "@/components/back-button";
 import { ContactActions } from "@/components/contact-actions";
 import { ProjectCard } from "@/components/project-card";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { SiteImage } from "@/components/site-image";
-import { copy, type Locale } from "@/lib/content";
+import { copy, isLocale, languageAlternates, LOCALES, type Locale } from "@/lib/content";
 import { getSiteData, getSiteProject } from "@/lib/site-data";
 
 // Re-check the works from the admin panel every 60 s (Next.js needs a literal here; same value as REVALIDATE_SECONDS).
@@ -15,23 +16,23 @@ export const revalidate = 60;
 // Works known at build time are pre-rendered; a work published later in /admin is rendered on its first visit.
 export async function generateStaticParams() {
   const { projects } = await getSiteData();
-  return projects.flatMap((project) => ["uz", "ru"].map((locale) => ({ locale, slug: project.slug })));
+  return projects.flatMap((project) => LOCALES.map((locale) => ({ locale, slug: project.slug })));
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string; slug: string }> }): Promise<Metadata> {
   const { locale, slug } = await params;
-  if (locale !== "uz" && locale !== "ru") return {};
+  if (!isLocale(locale)) return {};
   const project = await getSiteProject(slug);
   if (!project) return {};
   return {
     title: project.title[locale],
-    alternates: { canonical: `/${locale}/projects/${slug}`, languages: { uz: `/uz/projects/${slug}`, ru: `/ru/projects/${slug}`, "x-default": `/uz/projects/${slug}` } },
+    alternates: { canonical: `/${locale}/projects/${slug}`, languages: languageAlternates(`/projects/${slug}`) },
   };
 }
 
 export default async function ProjectPage({ params }: { params: Promise<{ locale: string; slug: string }> }) {
   const { locale: rawLocale, slug } = await params;
-  if (rawLocale !== "uz" && rawLocale !== "ru") notFound();
+  if (!isLocale(rawLocale)) notFound();
   const locale: Locale = rawLocale;
   const project = await getSiteProject(slug);
   if (!project) notFound();
@@ -44,7 +45,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ locale
       <SiteHeader locale={locale} />
       <main>
         <section className="project-detail page-width">
-          <Link href={`/${locale}/projects`} className="back-link">{t.back}</Link>
+          <BackButton href={`/${locale}/projects`} label={t.back} />
           <div className="detail-heading">
             {category && <p className="eyebrow"><span />{category.title[locale]}</p>}
             <h1>{project.title[locale]}</h1>

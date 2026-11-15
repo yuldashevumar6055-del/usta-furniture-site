@@ -1,24 +1,20 @@
-// Wording of the animated home page, in both site languages. Facts about the workshop (founded 1999, 2000+ projects)
+// Wording of the animated home page, in every site language. Facts about the workshop (founded 1999, 2000+ projects)
 // live here in one place. Words shared with the rest of the site (contact labels, form fields) come from lib/content.ts.
 import type { Locale } from "@/lib/content";
 
 export interface HomeTexts {
-  meta: string;
   heroLine1: string;
   heroLine2: string;
-  cue: string;
   rulerLabel: string;
-  steps: { title: string; spec: string }[];
-  finalCaption: string;
-  finalTitle: string;
-  finalTitleEm: string;
+  /** Captions of the pieces in the 3D show, in the order of MODELS in models.ts. */
+  pieces: { name: string }[];
   seeWorks: string;
   discuss: string;
   mm: string;
   nav: { about: string; works: string; craft: string };
   aboutLabel: string;
   aboutSide: string;
-  stats: { since: string; sinceText: string; projects: string; projectsText: string; areasText: string };
+  stats: { since: string; sinceText: string; projects: string; projectsText: string };
   reasons: string[];
   worksLabel: string;
   worksTitle: string;
@@ -37,28 +33,24 @@ export interface HomeTexts {
 
 export const homeTexts: Record<Locale, HomeTexts> = {
   ru: {
-    meta: "Мебельная мастерская · Узбекистан",
     heroLine1: "Мебель начинается",
     heroLine2: "с детали",
-    cue: "Листайте, чтобы собрать",
     rulerLabel: "Сборка",
-    steps: [
-      { title: "Корпус", spec: "Панели сходятся в единый каркас: ровно, плотно, без лишних щелей." },
-      { title: "Опоры", spec: "Точёные ножки с латунными башмаками. Корпус опускается на них." },
-      { title: "Ящики", spec: "Короба из светлого дерева выдвигаются и входят в корпус ровно." },
-      { title: "Фасады", spec: "Рифлёные двери. Одинаковый зазор по всему контуру." },
-      { title: "Фурнитура", spec: "Латунные ручки. Последняя деталь перед сдачей." },
+    pieces: [
+      { name: "Комод" },
+      { name: "Шкаф" },
+      { name: "Стол и стулья" },
+      { name: "Диван и торшер" },
+      { name: "Настенные полки" },
+      { name: "Свет и зелень" },
     ],
-    finalCaption: "Комод «Орех» · демонстрационная модель",
-    finalTitle: "Собрано",
-    finalTitleEm: "для вашего дома",
     seeWorks: "Смотреть работы",
     discuss: "Обсудить проект",
     mm: "мм",
     nav: { about: "О нас", works: "Проекты", craft: "Как работаем" },
     aboutLabel: "Мастерская",
     aboutSide: "USTA — мебельная мастерская. Мы делаем мебель по индивидуальным размерам: от первого эскиза до установки. Без каталогов и типовых модулей.",
-    stats: { since: "с 1999", sinceText: "года делаем мебель", projects: "2000+", projectsText: "выполненных проектов", areasText: "направлений работы" },
+    stats: { since: "с 1999", sinceText: "года делаем мебель", projects: "2000+", projectsText: "выполненных проектов" },
     reasons: ["Премиальное качество: тщательная отделка и надёжные материалы", "Индивидуальный дизайн: проект с учётом размеров и вашего пространства", "Поддержка на каждом этапе: остаёмся на связи на протяжении проекта"],
     worksLabel: "Выбор мастерской",
     worksTitle: "Снято на объектах,",
@@ -80,28 +72,24 @@ export const homeTexts: Record<Locale, HomeTexts> = {
     menu: "Основная навигация",
   },
   uz: {
-    meta: "Buyurtma asosida mebel · O‘zbekiston",
     heroLine1: "Mebel",
     heroLine2: "detaldan boshlanadi",
-    cue: "Yig‘ish uchun pastga suring",
     rulerLabel: "Yig‘ish",
-    steps: [
-      { title: "Korpus", spec: "Panellar yagona karkasga birlashadi: tekis, zich, ortiqcha tirqishlarsiz." },
-      { title: "Tayanchlar", spec: "Yog‘ochdan yo‘nilgan oyoqlar va jez uchliklar. Korpus ularga o‘rnatiladi." },
-      { title: "Tortmalar", spec: "Och rangli yog‘ochdan tortmalar korpusga tekis kirib joylashadi." },
-      { title: "Fasadlar", spec: "Egatli eshiklar. Butun kontur bo‘ylab bir xil oraliq." },
-      { title: "Furnitura", spec: "Jez tutqichlar. Topshirishdan oldingi oxirgi detal." },
+    pieces: [
+      { name: "Komod" },
+      { name: "Shkaf" },
+      { name: "Stol va stullar" },
+      { name: "Divan va torsher" },
+      { name: "Devor javonlari" },
+      { name: "Yorug‘lik va gul" },
     ],
-    finalCaption: "«Yong‘oq» komodi · namunaviy model",
-    finalTitle: "Sizning uyingiz",
-    finalTitleEm: "uchun yig‘ildi",
     seeWorks: "Loyihalarni ko‘rish",
     discuss: "Loyihani muhokama qilish",
     mm: "mm",
     nav: { about: "Biz haqimizda", works: "Loyihalar", craft: "Jarayon" },
     aboutLabel: "Ustaxona haqida",
     aboutSide: "USTA — mebel ustaxonasi. Biz mebelni individual o‘lchamlar bo‘yicha tayyorlaymiz: birinchi eskizdan o‘rnatishgacha. Katalog va tayyor modullarsiz.",
-    stats: { since: "1999 yildan", sinceText: "mebel tayyorlaymiz", projects: "2000+", projectsText: "bajarilgan loyiha", areasText: "ish yo‘nalishi" },
+    stats: { since: "1999 yildan", sinceText: "mebel tayyorlaymiz", projects: "2000+", projectsText: "bajarilgan loyiha" },
     reasons: ["Premium sifat: puxta ishlov va ishonchli materiallar", "Individual dizayn: o‘lcham va makoningizga mos loyiha", "Har bir bosqichda yordam: loyiha davomida doim aloqadamiz"],
     worksLabel: "Ustaxona tanlovi",
     worksTitle: "Obyektlarda olingan,",
@@ -121,5 +109,83 @@ export const homeTexts: Record<Locale, HomeTexts> = {
     formRequired: "Barcha maydonlarni to‘ldiring.",
     top: "Yuqoriga",
     menu: "Asosiy navigatsiya",
+  },
+  en: {
+    heroLine1: "Furniture",
+    heroLine2: "starts with a detail",
+    rulerLabel: "Assembly",
+    pieces: [
+      { name: "Sideboard" },
+      { name: "Wardrobe" },
+      { name: "Table and chairs" },
+      { name: "Sofa and lamp" },
+      { name: "Wall shelves" },
+      { name: "Light and greenery" },
+    ],
+    seeWorks: "View projects",
+    discuss: "Discuss a project",
+    mm: "mm",
+    nav: { about: "About us", works: "Projects", craft: "How we work" },
+    aboutLabel: "The workshop",
+    aboutSide: "USTA is a furniture workshop. We make furniture to your exact measurements, from the first sketch to installation. No catalogues, no standard modules.",
+    stats: { since: "since 1999", sinceText: "making furniture", projects: "2000+", projectsText: "projects completed" },
+    reasons: ["Premium quality: careful finishing and reliable materials", "Custom design: a project made for your measurements and space", "Support at every stage: we stay in touch throughout the project"],
+    worksLabel: "Workshop picks",
+    worksTitle: "Photographed on site,",
+    worksTitleEm: "after installation",
+    craftLabel: "How we work",
+    craftTitle: "From idea",
+    craftTitleEm: "to finished furniture",
+    craftSteps: [
+      "We come, measure the room and talk about how you use it.",
+      "We draw the furniture to size and choose materials and hardware.",
+      "We make the furniture in our own workshop.",
+      "We deliver, assemble and level everything.",
+    ],
+    contactLabel: "Next step",
+    contactTitleEm: "your space.",
+    formNote: "The message opens in the app you choose; nothing is sent automatically.",
+    formRequired: "Please fill in all fields.",
+    top: "Back to top",
+    menu: "Main navigation",
+  },
+  ar: {
+    heroLine1: "الأثاث",
+    heroLine2: "يبدأ من التفاصيل",
+    rulerLabel: "التجميع",
+    pieces: [
+      { name: "كومود" },
+      { name: "خزانة ملابس" },
+      { name: "طاولة وكراسي" },
+      { name: "أريكة ومصباح" },
+      { name: "رفوف جدارية" },
+      { name: "ضوء ونباتات" },
+    ],
+    seeWorks: "مشاهدة المشاريع",
+    discuss: "ناقش مشروعك",
+    mm: "مم",
+    nav: { about: "من نحن", works: "المشاريع", craft: "طريقة عملنا" },
+    aboutLabel: "عن الورشة",
+    aboutSide: "أوستا ورشة أثاث. نصنع الأثاث على مقاساتك تماماً: من الرسم الأول حتى التركيب. بلا كتالوجات ولا وحدات جاهزة.",
+    stats: { since: "منذ 1999", sinceText: "نصنع الأثاث", projects: "+2000", projectsText: "مشروع منجز" },
+    reasons: ["جودة عالية: تشطيب دقيق ومواد موثوقة", "تصميم خاص: مشروع يناسب مقاساتك ومساحتك", "دعم في كل مرحلة: نبقى على تواصل طوال المشروع"],
+    worksLabel: "مختارات الورشة",
+    worksTitle: "صُوّرت في المواقع،",
+    worksTitleEm: "بعد التركيب",
+    craftLabel: "طريقة عملنا",
+    craftTitle: "من الفكرة",
+    craftTitleEm: "إلى الأثاث الجاهز",
+    craftSteps: [
+      "نأتي إليك، ونقيس الغرفة، ونتحدث عن طريقة استخدامك لها.",
+      "نرسم الأثاث بمقاساته، ونختار المواد والإكسسوارات.",
+      "نصنع الأثاث في ورشتنا الخاصة.",
+      "نوصله ونركّبه ونضبط استواء كل شيء.",
+    ],
+    contactLabel: "الخطوة التالية",
+    contactTitleEm: "مساحتك.",
+    formNote: "ستُفتح الرسالة في التطبيق الذي تختاره؛ لا يُرسل أي شيء تلقائياً.",
+    formRequired: "يرجى ملء جميع الحقول.",
+    top: "إلى الأعلى",
+    menu: "التنقل الرئيسي",
   },
 };

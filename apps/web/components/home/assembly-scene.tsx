@@ -1,6 +1,6 @@
 "use client";
 
-// The 3D half of the hero. It owns no animation logic: every frame it copies the scroll-driven Stage (see sideboard.ts)
+// The 3D half of the hero. It owns no animation logic: every frame it copies the self-playing Stage (see models.ts)
 // onto real meshes, the camera and the lights.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
@@ -9,12 +9,11 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { applyWoodUV, createWoodMaps } from "./wood";
-import { LEG, OVERALL, PARTS, sampleCamera, type PartDef, type Stage } from "./sideboard";
+import { ALL_PARTS, MODELS, ROOM, type MatKey, type ModelDef, type PartDef, type Stage } from "./models";
 
 const DARK = new THREE.Color("#161412");
-const LIGHT = new THREE.Color("#ebe5da");
 
-interface Materials { walnut: THREE.MeshPhysicalMaterial; oak: THREE.MeshStandardMaterial; brass: THREE.MeshStandardMaterial }
+type Materials = Record<MatKey, THREE.MeshStandardMaterial> & { walnut: THREE.MeshPhysicalMaterial };
 
 function createMaterials(): Materials {
   const maps = createWoodMaps();
@@ -25,6 +24,14 @@ function createMaterials(): Materials {
     }),
     oak: new THREE.MeshStandardMaterial({ color: "#c6a779", roughness: 0.72 }),
     brass: new THREE.MeshStandardMaterial({ color: "#c89b56", metalness: 1, roughness: 0.23 }),
+    fabric: new THREE.MeshStandardMaterial({ color: "#c9b99f", roughness: 0.96 }),
+    rug: new THREE.MeshStandardMaterial({ color: "#9a5b40", roughness: 1 }),
+    // the lampshade glows more as the room lights up (see useFrame)
+    shade: new THREE.MeshStandardMaterial({ color: "#f3e6cc", roughness: 0.9, emissive: "#ffc879", emissiveIntensity: 0.4, side: THREE.DoubleSide }),
+    bookA: new THREE.MeshStandardMaterial({ color: "#7d3326", roughness: 0.8 }),
+    bookB: new THREE.MeshStandardMaterial({ color: "#2f4b5c", roughness: 0.8 }),
+    bookC: new THREE.MeshStandardMaterial({ color: "#d4c19a", roughness: 0.8 }),
+    leaf: new THREE.MeshStandardMaterial({ color: "#56733d", roughness: 0.7, side: THREE.DoubleSide }),
   };
 }
 
@@ -51,14 +58,22 @@ function buildPart(def: PartDef, m: Materials, seed: number): THREE.Object3D {
   const root = new THREE.Group();
   root.name = def.id;
   if (def.kind === "panel") {
-    const geo = applyWoodUV(new RoundedBoxGeometry(a, b, c, 2, Math.min(0.003, Math.min(a, b, c) / 3)), def.grain ?? 0, seed);
-    root.add(shadowed(new THREE.Mesh(geo, m.walnut)));
+    // upholstery gets soft, rounded edges; wood a crisp small round-over
+    const soft = def.mat === "fabric" || def.mat === "rug";
+    const radius = soft ? Math.min(0.035, Math.min(a, b, c) / 2.2) : Math.min(0.003, Math.min(a, b, c) / 3);
+    const geo = applyWoodUV(new RoundedBoxGeometry(a, b, c, soft ? 4 : 2, radius), def.grain ?? 0, seed);
+    root.add(shadowed(new THREE.Mesh(geo, m[def.mat ?? "walnut"])));
+  } else if (def.kind === "cyl") {
+    // size: top radius, height, bottom radius; a lampshade is open at both ends
+    const geo = new THREE.CylinderGeometry(a, c, b, 32, 1, def.mat === "shade");
+    root.add(shadowed(new THREE.Mesh(geo, m[def.mat ?? "brass"])));
   } else if (def.kind === "leg") {
-    const wood = applyWoodUV(new THREE.CylinderGeometry(0.03, 0.019, LEG - 0.05, 28, 1).translate(0, 0.025, 0), 1, seed);
+    // size: top radius, length, bottom radius
+    const wood = applyWoodUV(new THREE.CylinderGeometry(a, c, b - 0.05, 28, 1).translate(0, 0.025, 0), 1, seed);
     root.add(shadowed(new THREE.Mesh(wood, m.walnut)));
-    const sabot = new THREE.CylinderGeometry(0.0195, 0.016, 0.05, 28, 1).translate(0, -LEG / 2 + 0.025, 0);
+    const sabot = new THREE.CylinderGeometry(c + 0.0005, c * 0.84, 0.05, 28, 1).translate(0, -b / 2 + 0.025, 0);
     root.add(shadowed(new THREE.Mesh(sabot, m.brass)));
-    const collar = new THREE.CylinderGeometry(0.034, 0.034, 0.006, 28, 1).translate(0, LEG / 2 - 0.003, 0);
+    const collar = new THREE.CylinderGeometry(a + 0.004, a + 0.004, 0.006, 28, 1).translate(0, b / 2 - 0.003, 0);
     root.add(shadowed(new THREE.Mesh(collar, m.brass)));
   } else if (def.kind === "drawer") {
     const front = applyWoodUV(new RoundedBoxGeometry(a, b, c, 2, 0.0025), 0, seed);
@@ -75,7 +90,9 @@ function buildPart(def: PartDef, m: Materials, seed: number): THREE.Object3D {
     box.position.set(0, 0, -c / 2 - depth / 2);
     root.add(box);
   } else if (def.kind === "door") {
-    const geo = applyWoodUV(flutedDoor(a, b, def.side ?? 1), 1, seed);
+    const geo = def.flat
+      ? applyWoodUV(new RoundedBoxGeometry(a, b, c, 2, 0.0025).translate((def.side ?? 1) * a / 2, 0, 0), 1, seed)
+      : applyWoodUV(flutedDoor(a, b, def.side ?? 1), 1, seed);
     root.add(shadowed(new THREE.Mesh(geo, m.walnut)));
   } else {
     const inner = new THREE.Group();
@@ -94,15 +111,16 @@ function buildPart(def: PartDef, m: Materials, seed: number): THREE.Object3D {
 }
 
 /** Thin outline of the finished piece: the drawing the parts are assembled against. */
-function buildGhost(): THREE.BufferGeometry {
+function buildGhost(model: ModelDef): THREE.BufferGeometry {
   const out: number[] = [];
   const mat = new THREE.Matrix4(), e = new THREE.Euler(), v = new THREE.Vector3();
-  for (const def of PARTS) {
+  for (const def of model.parts) {
     if (def.kind === "handle") continue;
     const [a, b, c] = def.size;
     let geo: THREE.BufferGeometry;
-    if (def.kind === "leg") geo = new THREE.EdgesGeometry(new THREE.CylinderGeometry(0.03, 0.017, LEG, 8, 1), 30);
+    if (def.kind === "leg") geo = new THREE.EdgesGeometry(new THREE.CylinderGeometry(a, c * 0.9, b, 8, 1), 30);
     else if (def.kind === "door") geo = new THREE.EdgesGeometry(new THREE.BoxGeometry(a, b, c).translate((def.side ?? 1) * a / 2, 0, 0));
+    else if (def.kind === "cyl") geo = new THREE.EdgesGeometry(new THREE.CylinderGeometry(a, c, b, 12, 1), 30);
     else geo = new THREE.EdgesGeometry(new THREE.BoxGeometry(a, b, c));
     const r = def.homeRot ?? [0, 0, 0];
     mat.makeRotationFromEuler(e.set(r[0], r[1], r[2])).setPosition(def.home[0], def.home[1], def.home[2]);
@@ -115,7 +133,7 @@ function buildGhost(): THREE.BufferGeometry {
   return g;
 }
 
-function buildDims(): THREE.BufferGeometry {
+function buildDims({ overall: OVERALL, offset }: ModelDef): THREE.BufferGeometry {
   const hw = OVERALL.width / 2, z = OVERALL.depth / 2 + 0.3, x = hw + 0.2, zf = OVERALL.depth / 2;
   const t = 0.035, y = 0.004;
   const seg = [
@@ -124,7 +142,7 @@ function buildDims(): THREE.BufferGeometry {
   ];
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(seg, 3));
-  return g;
+  return g.translate(offset[0], offset[1], offset[2]);
 }
 
 function poolTexture(): THREE.CanvasTexture {
@@ -138,28 +156,39 @@ function poolTexture(): THREE.CanvasTexture {
 
 const mm = (m: number, unit: string) => `${Math.round(m * 1000).toLocaleString("ru-RU")} ${unit}`;
 
-interface Labels { w: React.RefObject<HTMLSpanElement | null>; h: React.RefObject<HTMLSpanElement | null> }
-const LABEL_W = new THREE.Vector3(0, 0.004, OVERALL.depth / 2 + 0.3);
-const LABEL_H = new THREE.Vector3(OVERALL.width / 2 + 0.2, OVERALL.height / 2, OVERALL.depth / 2);
+interface Labels { w: React.RefObject<HTMLSpanElement | null>; h: React.RefObject<HTMLSpanElement | null>; unit: string }
+// Where the two dimension labels sit for each piece.
+const LABEL_AT = MODELS.map(({ overall: o, offset }) => ({
+  w: new THREE.Vector3(0, 0.004, o.depth / 2 + 0.3).add(new THREE.Vector3(...offset)),
+  h: new THREE.Vector3(o.width / 2 + 0.2, o.height / 2, o.depth / 2).add(new THREE.Vector3(...offset)),
+}));
+
+// The room: floor, back wall and left wall, with a walnut skirting board along both walls.
+const ROOM_W = ROOM.right - ROOM.left, ROOM_D = ROOM.front - ROOM.back;
+const ROOM_CX = (ROOM.left + ROOM.right) / 2, ROOM_CZ = (ROOM.back + ROOM.front) / 2;
+const WIN = { x: -0.55, y: 1.65, w: 1.0, h: 1.2 };
 const projected = new THREE.Vector3();
 
-function Sideboard({ stage, onReady, labels }: { stage: Stage; onReady?: () => void; labels: Labels }) {
+function Showroom({ stage, onReady, labels, rtl }: { stage: Stage; onReady?: () => void; labels: Labels; rtl: boolean }) {
   const { scene, camera, size } = useThree();
   const built = useMemo(() => {
     const materials = createMaterials();
     const root = new THREE.Group();
-    const objects = PARTS.map((def, i) => { const o = buildPart(def, materials, i * 7.31 + 1.7); root.add(o); return o; });
-    return { materials, root, objects, ghost: buildGhost(), dims: buildDims(), pool: poolTexture() };
+    const objects = ALL_PARTS.map(({ def }, i) => { const o = buildPart(def, materials, i * 7.31 + 1.7); root.add(o); return o; });
+    const lines = MODELS.map((m) => ({
+      ghost: new THREE.LineSegments(buildGhost(m), new THREE.LineBasicMaterial({ color: "#e3d3b4", transparent: true, opacity: 0, depthWrite: false })),
+      dims: new THREE.LineSegments(buildDims(m), new THREE.LineBasicMaterial({ color: "#e3d3b4", transparent: true, opacity: 0, depthWrite: false })),
+    }));
+    for (const l of lines) root.add(l.ghost, l.dims);
+    return { materials, root, objects, lines, pool: poolTexture() };
   }, []);
+  const labelModel = useRef(-1);
+  const viewOffset = useRef("");
 
-  const ghostMat = useRef<THREE.LineBasicMaterial>(null);
-  const ghostRef = useRef<THREE.LineSegments>(null);
-  const dimsMat = useRef<THREE.LineBasicMaterial>(null);
   const spot = useRef<THREE.SpotLight>(null), sun = useRef<THREE.DirectionalLight>(null), rim = useRef<THREE.DirectionalLight>(null);
   const hemi = useRef<THREE.HemisphereLight>(null), sweep = useRef<THREE.PointLight>(null);
-  const shadowMat = useRef<THREE.ShadowMaterial>(null), poolMat = useRef<THREE.MeshBasicMaterial>(null);
-  const cam = useRef({ th: -0.9, ph: 0.34, r: 12, ty: 1.3 });
-  const target = useRef({ th: 0, ph: 0, r: 0, ty: 0 });
+  const poolMat = useRef<THREE.MeshBasicMaterial>(null), windowMat = useRef<THREE.MeshStandardMaterial>(null);
+  const cam = useRef({ th: 0, ph: 0.3, r: 14, tx: 0, ty: 1.2, tz: 0 });
   const pointer = useRef({ x: 0, y: 0, sx: 0, sy: 0 });
   const ready = useRef(false);
   const fog = useMemo(() => new THREE.Fog(DARK.clone(), 8, 20), []);
@@ -175,63 +204,88 @@ function Sideboard({ stage, onReady, labels }: { stage: Stage; onReady?: () => v
       const w = built.materials.walnut;
       w.map?.dispose(); w.roughnessMap?.dispose(); w.bumpMap?.dispose();
       Object.values(built.materials).forEach((mat) => mat.dispose());
-      built.ghost.dispose(); built.dims.dispose(); built.pool.dispose();
+      for (const l of built.lines) for (const seg of [l.ghost, l.dims]) { seg.geometry.dispose(); (seg.material as THREE.Material).dispose(); }
+      built.pool.dispose();
     };
   }, [scene, fog, built]);
 
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime, fx = stage.fx, dt = Math.min(delta, 0.05);
     // parts
-    for (let i = 0; i < PARTS.length; i++) {
-      const st = stage.parts[PARTS[i].id], o = built.objects[i], f = 1 - st.k, ph = i * 1.37;
+    for (let i = 0; i < ALL_PARTS.length; i++) {
+      const { def, model } = ALL_PARTS[i];
+      const st = stage.parts[def.id], o = built.objects[i];
+      o.visible = st.s > 0.001;
+      if (!o.visible) continue;
+      const f = 1 - st.k, ph = i * 1.37;
       o.position.set(
         st.x + Math.sin(t * 0.33 + ph) * 0.06 * f,
-        st.y + fx.lift * st.k + Math.sin(t * 0.47 + ph * 1.7) * 0.08 * f,
+        st.y + stage.models[model].lift * st.k + Math.sin(t * 0.47 + ph * 1.7) * 0.08 * f,
         st.z + Math.cos(t * 0.29 + ph) * 0.05 * f,
       );
       o.rotation.set(st.rx + Math.sin(t * 0.24 + ph) * 0.07 * f, st.ry + Math.cos(t * 0.19 + ph) * 0.09 * f, st.rz + Math.sin(t * 0.21 + ph * 0.6) * 0.05 * f);
       o.scale.setScalar(st.s);
     }
-    // camera: sampled path, then damped, plus a little pointer parallax
+    // drawings and dimension lines of each piece
+    stage.models.forEach((ms, i) => {
+      const { ghost, dims } = built.lines[i];
+      (ghost.material as THREE.LineBasicMaterial).opacity = ms.ghost * (0.3 + 0.06 * Math.sin(t * 1.4));
+      ghost.position.y = ms.lift; ghost.visible = ms.ghost > 0.002;
+      (dims.material as THREE.LineBasicMaterial).opacity = ms.dims * 0.7; dims.visible = ms.dims > 0.002;
+    });
+
+    // camera: the timeline's target, damped, plus a little pointer parallax
     const portrait = size.width < size.height;
     const aspect = size.width / size.height;
-    // Narrow screens pull the camera back so the whole piece fits. The opening cloud of parts does not need to fit, so stay closer there.
-    const full = Math.max(1, (portrait ? 0.84 : 1.08) / aspect);
-    const fit = 1 + (full - 1) * (0.3 + 0.7 * THREE.MathUtils.smoothstep(fx.p, 4, 34));
+    // Narrow screens pull the camera back so the whole piece fits.
+    const fit = Math.max(1, ((portrait ? 0.84 : 1.08) * stage.cam.fit) / aspect);
     const pc = camera as THREE.PerspectiveCamera;
     const fov = portrait ? 38 : 30;
     if (pc.fov !== fov) { pc.fov = fov; pc.updateProjectionMatrix(); }
-    sampleCamera(fx.p, target.current);
-    const tg = target.current, c = cam.current, k = 1 - Math.exp(-dt * 5);
+    // The heading and buttons sit at the bottom (and on the left on wide screens): move the picture up and to the right of them.
+    const key = `${size.width}x${size.height}${rtl ? "r" : ""}`;
+    if (viewOffset.current !== key) {
+      viewOffset.current = key;
+      pc.setViewOffset(size.width, size.height, portrait ? 0 : (rtl ? 1 : -1) * size.width * 0.16, size.height * (portrait ? 0.17 : 0.1), size.width, size.height);
+    }
+    const tg = stage.cam, c = cam.current, k = 1 - Math.exp(-dt * 4);
     const hold = 1 - fx.intro;
     c.th += (tg.th - hold * 0.35 - c.th) * k; c.ph += (tg.ph - c.ph) * k;
     c.r += (tg.r * fit + hold * 4 - c.r) * k; c.ty += (tg.ty - c.ty) * k;
+    c.tx += (tg.tx - c.tx) * k; c.tz += (tg.tz - c.tz) * k;
     const pt = pointer.current;
     pt.sx += (pt.x - pt.sx) * (1 - Math.exp(-dt * 3)); pt.sy += (pt.y - pt.sy) * (1 - Math.exp(-dt * 3));
     const th = c.th + pt.sx * 0.07 + Math.sin(t * 0.22) * 0.025, ph = Math.max(0.02, c.ph - pt.sy * 0.035);
-    camera.position.set(c.r * Math.sin(th) * Math.cos(ph), c.ty + c.r * Math.sin(ph), c.r * Math.cos(th) * Math.cos(ph));
-    camera.lookAt(0, c.ty, 0);
-    // atmosphere
+    camera.position.set(c.tx + c.r * Math.sin(th) * Math.cos(ph), c.ty + c.r * Math.sin(ph), c.tz + c.r * Math.cos(th) * Math.cos(ph));
+    camera.lookAt(c.tx, c.ty, c.tz);
+
+    // atmosphere: the room starts dark and gets brighter with every finished piece
     const L = fx.light;
-    fog.color.copy(DARK).lerp(LIGHT, L);
-    fog.near = c.r + 1.5; fog.far = c.r + 10;
-    scene.environmentIntensity = 0.45 + 0.65 * L;
-    if (spot.current) spot.current.intensity = 260 - 120 * L;
+    fog.near = c.r + 3; fog.far = c.r + 16;
+    scene.environmentIntensity = 0.6 + 0.6 * L;
+    built.materials.shade.emissiveIntensity = 0.4 + 1.6 * L;
+    if (windowMat.current) windowMat.current.emissiveIntensity = 0.5 + 0.9 * L;
+    if (spot.current) spot.current.intensity = 260 - 60 * L;
     if (sun.current) sun.current.intensity = 2.3 * L;
-    if (rim.current) rim.current.intensity = 1.5 - 0.9 * L;
-    if (hemi.current) hemi.current.intensity = 0.1 + 0.55 * L;
-    if (sweep.current) { sweep.current.position.x = fx.sweep * 2.6; sweep.current.intensity = Math.max(0, 1 - fx.sweep * fx.sweep) * 9 * L; }
-    if (shadowMat.current) shadowMat.current.opacity = 0.55 - 0.27 * L;
-    if (poolMat.current) poolMat.current.opacity = 0.085 + 0.5 * L;
-    if (ghostMat.current) { ghostMat.current.opacity = fx.ghost * (0.3 + 0.06 * Math.sin(t * 1.4)); }
-    if (ghostRef.current) { ghostRef.current.position.y = fx.lift; ghostRef.current.visible = fx.ghost > 0.002; }
-    if (dimsMat.current) dimsMat.current.opacity = fx.dims * 0.7;
-    for (const [ref, at] of [[labels.w, LABEL_W], [labels.h, LABEL_H]] as const) {
+    if (rim.current) rim.current.intensity = 1.5 - 0.6 * L;
+    if (hemi.current) hemi.current.intensity = 0.3 + 0.4 * L;
+    if (sweep.current) { sweep.current.position.x = ROOM_CX + fx.sweep * 3.2; sweep.current.intensity = Math.max(0, 1 - fx.sweep * fx.sweep) * 10 * L; }
+    if (poolMat.current) poolMat.current.opacity = 0.085 + 0.16 * L;
+
+    // dimension labels of the piece on show
+    const active = Math.round(fx.active), ms = stage.models[active], at = LABEL_AT[active];
+    if (labelModel.current !== active) {
+      labelModel.current = active;
+      const o = MODELS[active].overall;
+      if (labels.w.current) labels.w.current.textContent = mm(o.width, labels.unit);
+      if (labels.h.current) labels.h.current.textContent = mm(o.height, labels.unit);
+    }
+    for (const [ref, point] of [[labels.w, at.w], [labels.h, at.h]] as const) {
       const node = ref.current;
       if (!node) continue;
-      node.style.opacity = String(fx.dims);
-      if (fx.dims < 0.002) continue;
-      projected.copy(at).project(camera);
+      node.style.opacity = String(ms.dims);
+      if (ms.dims < 0.002) continue;
+      projected.copy(point).project(camera);
       node.style.transform = `translate(${((projected.x + 1) / 2) * size.width}px, ${((1 - projected.y) / 2) * size.height}px) translate(-50%, -50%)`;
     }
     if (!ready.current) { ready.current = true; onReady?.(); }
@@ -240,30 +294,62 @@ function Sideboard({ stage, onReady, labels }: { stage: Stage; onReady?: () => v
   return (
     <>
       <primitive object={built.root} />
-      <lineSegments ref={ghostRef} geometry={built.ghost}>
-        <lineBasicMaterial ref={ghostMat} color="#e3d3b4" transparent opacity={0} depthWrite={false} />
-      </lineSegments>
-      <lineSegments geometry={built.dims}>
-        <lineBasicMaterial ref={dimsMat} color="#3a2a1e" transparent opacity={0} depthWrite={false} />
-      </lineSegments>
 
-      <mesh rotation-x={-Math.PI / 2} position-y={0.001} renderOrder={-2}>
-        <planeGeometry args={[13, 13]} />
-        <meshBasicMaterial ref={poolMat} map={built.pool} color="#fff3df" transparent opacity={0.08} depthWrite={false} toneMapped={false} fog={false} />
+      {/* the room */}
+      <mesh rotation-x={-Math.PI / 2} position={[ROOM_CX, 0, ROOM_CZ]} receiveShadow>
+        <planeGeometry args={[ROOM_W, ROOM_D]} />
+        <meshStandardMaterial color="#6a4731" roughness={0.6} />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2} position-y={0.002} receiveShadow renderOrder={-1}>
-        <planeGeometry args={[40, 40]} />
-        <shadowMaterial ref={shadowMat} transparent opacity={0.5} depthWrite={false} />
+      <mesh position={[ROOM_CX, ROOM.height / 2, ROOM.back]} receiveShadow>
+        <planeGeometry args={[ROOM_W, ROOM.height]} />
+        <meshStandardMaterial color="#a8957f" roughness={0.95} />
+      </mesh>
+      <mesh rotation-y={Math.PI / 2} position={[ROOM.left, ROOM.height / 2, ROOM_CZ]} receiveShadow>
+        <planeGeometry args={[ROOM_D, ROOM.height]} />
+        <meshStandardMaterial color="#9b8a76" roughness={0.95} />
+      </mesh>
+
+      {/* a window on the back wall, between the wardrobe and the shelves: daylight that grows with the room's light */}
+      <mesh position={[WIN.x, WIN.y, ROOM.back + 0.004]}>
+        <planeGeometry args={[WIN.w, WIN.h]} />
+        <meshStandardMaterial ref={windowMat} color="#fff6e4" emissive="#ffe7bf" emissiveIntensity={0.5} roughness={0.3} toneMapped={false} />
+      </mesh>
+      {([[0, WIN.h / 2, WIN.w + 0.12, 0.06], [0, -WIN.h / 2, WIN.w + 0.12, 0.06], [-WIN.w / 2, 0, 0.06, WIN.h], [WIN.w / 2, 0, 0.06, WIN.h]] as const).map(([dx, dy, w, h], i) => (
+        <mesh key={i} position={[WIN.x + dx, WIN.y + dy, ROOM.back + 0.03]} material={built.materials.oak} castShadow receiveShadow>
+          <boxGeometry args={[w, h, 0.06]} />
+        </mesh>
+      ))}
+      <mesh position={[WIN.x, WIN.y - WIN.h / 2 - 0.04, ROOM.back + 0.08]} material={built.materials.oak} receiveShadow>
+        <boxGeometry args={[WIN.w + 0.24, 0.03, 0.16]} />
+      </mesh>
+
+      {/* a framed picture above the sofa */}
+      <mesh position={[ROOM.left + 0.015, 1.6, 1.35]} material={built.materials.walnut} castShadow>
+        <boxGeometry args={[0.03, 0.62, 0.9]} />
+      </mesh>
+      <mesh position={[ROOM.left + 0.032, 1.6, 1.35]} rotation-y={Math.PI / 2}>
+        <planeGeometry args={[0.78, 0.5]} />
+        <meshStandardMaterial color="#c7a978" roughness={0.9} />
+      </mesh>
+      <mesh position={[ROOM_CX, 0.04, ROOM.back + 0.008]} material={built.materials.walnut} receiveShadow>
+        <boxGeometry args={[ROOM_W, 0.08, 0.016]} />
+      </mesh>
+      <mesh position={[ROOM.left + 0.008, 0.04, ROOM_CZ]} material={built.materials.walnut} receiveShadow>
+        <boxGeometry args={[0.016, 0.08, ROOM_D]} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[ROOM_CX, 0.003, ROOM_CZ - 0.3]} renderOrder={-2}>
+        <planeGeometry args={[9, 9]} />
+        <meshBasicMaterial ref={poolMat} map={built.pool} color="#fff3df" transparent opacity={0.08} depthWrite={false} toneMapped={false} fog={false} />
       </mesh>
 
       <hemisphereLight ref={hemi} args={["#fff4e2", "#3a2c20", 0.1]} />
       <spotLight
-        ref={spot} position={[1.6, 6.2, 3.6]} angle={0.62} penumbra={0.95} decay={2} intensity={260} color="#ffe2bd"
+        ref={spot} position={[0.6, 6.6, 3.4]} angle={0.85} penumbra={0.95} decay={2} intensity={260} color="#ffe2bd"
         castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={6}
       />
-      <directionalLight ref={sun} position={[-3.5, 4.5, 4]} intensity={0} color="#fff1dd" />
+      <directionalLight ref={sun} position={[3.5, 4.5, 4]} intensity={0} color="#fff1dd" />
       <directionalLight ref={rim} position={[-2.5, 3, -5]} intensity={1.5} color="#b9cdf5" />
-      <pointLight ref={sweep} position={[0, 0.72, 1.35]} intensity={0} distance={5} decay={2} color="#fff6e8" />
+      <pointLight ref={sweep} position={[0, 1.1, 1.9]} intensity={0} distance={7} decay={2} color="#fff6e8" />
 
       <Environment resolution={256} frames={1}>
         <Lightformer form="rect" intensity={3.2} color="#fff1dc" position={[0, 5, 1.5]} rotation-x={Math.PI / 2} scale={[9, 4, 1]} />
@@ -276,9 +362,10 @@ function Sideboard({ stage, onReady, labels }: { stage: Stage; onReady?: () => v
   );
 }
 
-export default function AssemblyScene({ stage, unit, onReady }: { stage: Stage; unit: string; onReady?: () => void }) {
+/** rtl: the page text is on the right (Arabic), so the room is moved to the left instead of the right. */
+export default function AssemblyScene({ stage, unit, rtl = false, onReady }: { stage: Stage; unit: string; rtl?: boolean; onReady?: () => void }) {
   const w = useRef<HTMLSpanElement>(null), h = useRef<HTMLSpanElement>(null);
-  const labels = useMemo(() => ({ w, h }), []);
+  const labels = useMemo(() => ({ w, h, unit }), [unit]);
   // Draw only while the scene is on screen: once the visitor scrolls past the hero, the GPU rests and the rest of the
   // page scrolls smoothly (an always-running canvas costs every frame, also on phones).
   const box = useRef<HTMLDivElement>(null);
@@ -301,10 +388,10 @@ export default function AssemblyScene({ stage, unit, onReady }: { stage: Stage; 
       style={{ pointerEvents: "none" }}
       fallback={<div className="px-nogl" />}
     >
-      <Sideboard stage={stage} onReady={onReady} labels={labels} />
+      <Showroom stage={stage} onReady={onReady} labels={labels} rtl={rtl} />
     </Canvas>
-    <span ref={w} className="px-dim">{mm(OVERALL.width, unit)}</span>
-    <span ref={h} className="px-dim">{mm(OVERALL.height, unit)}</span>
+    <span ref={w} className="px-dim" />
+    <span ref={h} className="px-dim" />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 // The animated home page. The server page (app/[locale]/page.tsx) passes the language, the works, categories and
-// contact links; everything here is presentation and scroll animation.
+// contact links; everything here is presentation and animation. The 3D show at the top plays by itself.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -9,9 +9,10 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import "lenis/dist/lenis.css";
-import { copy, type Locale } from "@/lib/content";
+import { copy, dirOf, type Locale } from "@/lib/content";
 import { homeTexts } from "./texts";
-import { buildAssemblyTimeline, createStage } from "./sideboard";
+import { LanguageSwitcher } from "../language-switcher";
+import { buildShowTimeline, createStage } from "./models";
 
 const AssemblyScene = dynamic(() => import("./assembly-scene"), { ssr: false });
 
@@ -19,20 +20,11 @@ export interface HomePhoto { src: string; srcSet?: string; alt: string; ratio: s
 export interface HomeWork extends HomePhoto { title: string; kind: string; href: string }
 export interface HomeData {
   works: HomeWork[];
-  /** Number of categories that have at least one work (shown in the "about" figures). */
-  areaCount: number;
   /** The big picture in "about". */
   aboutPhoto: HomePhoto | null;
   craft: HomePhoto[];
   contacts: { phone: string; phoneLabel: string; telegram: string; telegramLabel: string; whatsapp: string };
 }
-
-// When each assembly caption is on screen, in timeline units (see buildAssemblyTimeline).
-const STEP_TIMES = [[13, 39.5], [41, 55.5], [56.5, 68.5], [69.5, 81], [81.5, 87.5]];
-
-// The assembly finishes at HOLD_FROM of the hero scroll; the rest (more than one full screen of scrolling)
-// keeps the finished piece on screen, so the page does not rush on the moment the last part lands.
-const HOLD_FROM = 0.84;
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -48,20 +40,42 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
   const [error, setError] = useState("");
   const t = homeTexts[locale];
   const c = copy[locale];
-  const other: Locale = locale === "uz" ? "ru" : "uz";
   const { contacts } = data;
 
   // If WebGL never starts, do not leave the visitor behind the loader.
   useEffect(() => { const id = window.setTimeout(() => setReady(true), 7000); return () => window.clearTimeout(id); }, []);
 
+  // The furniture show plays by itself as soon as the scene is ready: the visitor does not have to scroll to make it move.
   useEffect(() => {
-    if (!ready) return;
+    const el = root.current;
+    if (!ready || !el) return;
+    const q = gsap.utils.selector(el);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const { tl, marks } = buildShowTimeline(stage);
+    const pieces = q(".px-piece");
+    marks.forEach((m, i) => {
+      tl.fromTo(pieces[i], { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 0.6, ease: "power2.out" }, m.start + 0.2);
+      tl.to(pieces[i], { autoAlpha: 0, y: -14, duration: 0.5, ease: "power2.in" }, m.end - 0.7);
+    });
+    const counter = q(".px-ruler-count")[0] as HTMLElement, fill = q(".px-ruler-fill")[0] as HTMLElement;
+    const showBuilt = () => {
+      // progress of the whole room, not of one piece
+      const built = stage.models.reduce((sum, m) => sum + m.built, 0) / stage.models.length;
+      counter.textContent = String(Math.round(built * 100)).padStart(3, "0");
+      fill.style.transform = `scaleY(${built})`;
+    };
+    tl.eventCallback("onUpdate", showBuilt);
+
     const ctx = gsap.context(() => {
       gsap.to(stage.fx, { intro: 1, duration: 2.8, ease: "power3.out" });
       gsap.fromTo(".px-intro .px-line > span", { yPercent: 115 }, { yPercent: 0, duration: 1.5, ease: "expo.out", stagger: 0.12, delay: 0.35 });
-      gsap.fromTo(".px-intro-meta, .px-cue > span, .px-ruler", { autoAlpha: 0 }, { autoAlpha: 1, duration: 1.4, delay: 1.1 });
+      gsap.fromTo(".px-intro-actions, .px-ruler", { autoAlpha: 0 }, { autoAlpha: 1, duration: 1.4, delay: 1.1 });
     }, root);
-    return () => ctx.revert();
+
+    // Visitors who asked for less motion get the finished room, without the loop.
+    if (reduce) { tl.seek(marks[marks.length - 1].end - 0.5).pause(); showBuilt(); }
+    else tl.play(0);    return () => { tl.kill(); ctx.revert(); };
   }, [ready, stage]);
 
   useEffect(() => {
@@ -93,44 +107,9 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
 
     const ctx = gsap.context(() => {
       const q = gsap.utils.selector(el);
-      const stageEl = q(".px-stage")[0] as HTMLElement;
-      const counter = q(".px-ruler-count")[0] as HTMLElement;
-      const fill = q(".px-ruler-fill")[0] as HTMLElement;
-
-      // ---- 1. Hero: one timeline of 100 units, scrubbed by the scroll through the tall hero section ----
-      const tl = buildAssemblyTimeline(stage);
-      tl.to(q(".px-intro"), { autoAlpha: 0, yPercent: -12, duration: 7, ease: "power2.in" }, 2.5);
-      tl.to(q(".px-cue"), { autoAlpha: 0, duration: 3 }, 2);
-      q(".px-step").forEach((step, i) => {
-        const [from, to] = STEP_TIMES[i];
-        tl.fromTo(step, { autoAlpha: 0, y: 28 }, { autoAlpha: 1, y: 0, duration: 2.4, ease: "power2.out" }, from);
-        tl.to(step, { autoAlpha: 0, y: -22, duration: 1.8, ease: "power2.in" }, to - 1.8);
-      });
-      tl.fromTo(q(".px-final > *"), { autoAlpha: 0, y: 36 }, { autoAlpha: 1, y: 0, duration: 3.6, stagger: 0.9, ease: "power3.out" }, 91.5);
-
-      const apply = (v: number) => {
-        const p = Math.min(1, v / HOLD_FROM);
-        tl.progress(p);
-        stageEl.style.setProperty("--dawn", stage.fx.light.toFixed(3));
-        const built = Math.min(1, Math.max(0, (p * 100 - 12) / 76));
-        counter.textContent = String(Math.round(built * 100)).padStart(3, "0");
-        fill.style.transform = `scaleY(${built})`;
-      };
-      const proxy = { v: 0 };
-      gsap.to(proxy, {
-        v: 1, ease: "none", onUpdate: () => apply(proxy.v),
-        scrollTrigger: { trigger: q(".px-hero")[0], start: "top top", end: "bottom bottom", scrub: reduce ? true : 0.8 },
-      });
-      apply(0);
 
       // ---- page chrome ----
       gsap.to(q(".px-progress"), { scaleX: 1, ease: "none", scrollTrigger: { start: 0, end: "max", scrub: 0.3 } });
-      const header = q(".px-header")[0];
-      ScrollTrigger.create({
-        trigger: q(".px-about")[0], start: "top 60%", end: "max",
-        onUpdate: (s) => header.classList.toggle("is-hidden", s.direction === 1),
-        onLeaveBack: () => header.classList.remove("is-hidden"),
-      });
 
       if (reduce) return;
 
@@ -200,11 +179,11 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
   if (contacts.telegram) contactItems.push({ label: c.telegram, value: contacts.telegramLabel, href: contacts.telegram });
   if (contacts.whatsapp) contactItems.push({ label: c.whatsapp, value: "WhatsApp", href: contacts.whatsapp });
 
-  const navItems: [string, string][] = [["#about", t.nav.about], ["#works", t.nav.works], ["#craft", t.nav.craft]];
+  const projectsHref = `/${locale}/projects`;
+  const navItems: [string, string][] = [["#about", t.nav.about], ["#craft", t.nav.craft], ["#contact", c.nav.contact]];
   const stats = [
     { n: t.stats.since, text: t.stats.sinceText },
     { n: t.stats.projects, text: t.stats.projectsText },
-    { n: String(data.areaCount), text: t.stats.areasText },
   ];
 
   return (
@@ -216,33 +195,35 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
         <a className="px-logo" href="#top" aria-label={c.nav.home}>USTA</a>
         <nav className="px-nav" aria-label={t.menu}>{navItems.map(([href, label]) => <a key={href} href={href}>{label}</a>)}</nav>
         <div className="px-header-right">
-          <Link className="px-lang" href={`/${other}`} hrefLang={other} onClick={() => { document.cookie = `usta_locale=${other}; path=/; max-age=31536000; samesite=lax`; }}>{other.toUpperCase()}</Link>
-          <a className="px-header-cta" href="#contact">{c.startProject}</a>
+          <LanguageSwitcher locale={locale} className="px-langs" />
+          <Link className="px-header-projects" href={projectsHref}>{t.nav.works}</Link>
         </div>
       </header>
 
       <main>
-        {/* 1. Cinematic assembly */}
+        {/* 1. Self-playing furniture show, one screen high */}
         <section className="px-hero" id="top" aria-label={t.heroLine1 + " " + t.heroLine2}>
           <div className="px-stage">
-            <div className="px-canvas"><AssemblyScene stage={stage} unit={t.mm} onReady={() => setReady(true)} /></div>
+            <div className="px-canvas"><AssemblyScene stage={stage} unit={t.mm} rtl={dirOf(locale) === "rtl"} onReady={() => setReady(true)} /></div>
             <div className="px-vignette" aria-hidden="true" />
 
             <div className="px-intro">
-              <p className="px-intro-meta px-mono">{t.meta}</p>
               <h1>
                 <span className="px-line"><span>{t.heroLine1}</span></span>
                 <span className="px-line"><span><em>{t.heroLine2}</em></span></span>
               </h1>
+              <div className="px-intro-actions">
+                <Link className="px-btn px-btn-brass" href={projectsHref}>{t.seeWorks}</Link>
+                <a className="px-link" href="#contact">{t.discuss}</a>
+              </div>
             </div>
-            <p className="px-cue px-mono" aria-hidden="true"><span><i />{t.cue}</span></p>
 
-            <ol className="px-step-list">
-              {t.steps.map((s, i) => (
-                <li className="px-step" key={s.title}>
-                  <span className="px-mono">{pad(i + 1)} / {pad(t.steps.length)}</span>
-                  <h2>{s.title}</h2>
-                  <p>{s.spec}</p>
+            {/* name of the piece being assembled right now */}
+            <ol className="px-pieces">
+              {t.pieces.map((p, i) => (
+                <li className="px-piece" key={p.name}>
+                  <span className="px-mono">{pad(i + 1)} / {pad(t.pieces.length)}</span>
+                  <p className="px-piece-name">{p.name}</p>
                 </li>
               ))}
             </ol>
@@ -251,15 +232,6 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
               <span className="px-ruler-label">{t.rulerLabel}</span>
               <div className="px-ruler-scale"><i className="px-ruler-fill" /></div>
               <span><b className="px-ruler-count">000</b> %</span>
-            </div>
-
-            <div className="px-final">
-              <p className="px-mono">{t.finalCaption}</p>
-              <h2>{t.finalTitle} <em>{t.finalTitleEm}</em></h2>
-              <div className="px-final-actions">
-                <a className="px-btn px-btn-dark" href="#works">{t.seeWorks}</a>
-                <a className="px-link" href="#contact">{t.discuss}</a>
-              </div>
             </div>
           </div>
         </section>
@@ -303,7 +275,7 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
                 </article>
               ))}
             </div>
-            <Link className="px-link px-works-all" href={`/${locale}/projects`}>{c.allProjects}</Link>
+            <Link className="px-btn px-btn-dark px-works-all" href={projectsHref}>{c.allProjects}</Link>
           </div>
         </section>
 

@@ -5,10 +5,11 @@
 // If the API is configured but cannot be reached, the request fails instead of silently showing old built-in data
 // (with incremental regeneration the visitor keeps seeing the last good page).
 import { cache } from "react";
-import { categories as builtInCategories, projects as builtInProjects, type Locale } from "./content";
+import { categories as builtInCategories, LOCALES, projects as builtInProjects, type Locale } from "./content";
 
 export const REVALIDATE_SECONDS = 60;
-const LOCALES: Locale[] = ["uz", "ru"];
+/** Languages the admin panel stores works in. English and Arabic pages show these texts until translations exist there. */
+const API_LOCALES = ["uz", "ru"] as const;
 
 export interface SitePhoto {
   id: string;
@@ -47,7 +48,13 @@ function photoFromVariants(id: string, variants: ApiVariant[], alt: Record<Local
   if (!sorted.length) return null;
   return { id, alt, src: sorted[sorted.length - 1].url, srcSet: sorted.map((v) => `${v.url} ${v.width}w`).join(", ") };
 }
-const both = (uz: string | undefined, ru: string | undefined): Record<Locale, string> => ({ uz: uz || ru || "", ru: ru || uz || "" });
+/** A text in every site language from the two the admin panel has; English and Arabic use the Russian text (or Uzbek). */
+const both = (uz: string | undefined, ru: string | undefined): Record<Locale, string> => {
+  const r = ru || uz || "";
+  return { uz: uz || ru || "", ru: r, en: r, ar: r };
+};
+const numbered = (text: Record<Locale, string>, n: number) =>
+  Object.fromEntries(LOCALES.map((l) => [l, `${text[l]} (${n})`])) as Record<Locale, string>;
 
 function builtIn(): SiteData {
   return {
@@ -63,7 +70,7 @@ const newestFirst = (a: ApiListItem, b: ApiListItem) =>
   (b.published_at ?? "").localeCompare(a.published_at ?? "") || b.id.localeCompare(a.id);
 
 /** Published works of one language: one request per category (each category up to API_LIST_LIMIT), newest first. */
-async function listAll(lang: Locale, cats: ApiCategory[]): Promise<ApiListItem[]> {
+async function listAll(lang: (typeof API_LOCALES)[number], cats: ApiCategory[]): Promise<ApiListItem[]> {
   const lists = await Promise.all(cats.map((c) =>
     getJson<{ projects: ApiListItem[] }>(`/api/public/projects?lang=${lang}&category=${c.slug}&limit=${API_LIST_LIMIT}`)));
   return lists.flatMap((l) => l.projects).sort(newestFirst);
@@ -73,7 +80,7 @@ async function listAll(lang: Locale, cats: ApiCategory[]): Promise<ApiListItem[]
 export const getSiteData = cache(async (): Promise<SiteData> => {
   if (!apiBase()) return builtIn();
   const cats = await getJson<{ categories: ApiCategory[] }>("/api/public/categories");
-  const [uz, ru] = await Promise.all(LOCALES.map((l) => listAll(l, cats.categories)));
+  const [uz, ru] = await Promise.all(API_LOCALES.map((l) => listAll(l, cats.categories)));
   const ruById = new Map(ru.map((p) => [p.id, p]));
   const projects: SiteProject[] = uz.map((p) => {
     const r = ruById.get(p.id);
@@ -97,7 +104,7 @@ export const getSiteData = cache(async (): Promise<SiteData> => {
 export const getSiteProject = cache(async (slug: string): Promise<SiteProject | null> => {
   if (!apiBase()) return builtIn().projects.find((p) => p.slug === slug) ?? null;
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return null;
-  const details = await Promise.all(LOCALES.map(async (l) => {
+  const details = await Promise.all(API_LOCALES.map(async (l) => {
     const res = await fetch(`${apiBase()}/api/public/projects/${slug}?lang=${l}`, { next: { revalidate: REVALIDATE_SECONDS } });
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`site API project ${slug} -> HTTP ${res.status}`);
@@ -107,7 +114,7 @@ export const getSiteProject = cache(async (slug: string): Promise<SiteProject | 
   if (!uz) return null;
   const title = both(uz.title, ru?.title);
   const photos = uz.images
-    .map((img, i) => photoFromVariants(img.id, img.variants, i === 0 ? title : { uz: `${title.uz} (${i + 1})`, ru: `${title.ru} (${i + 1})` }))
+    .map((img, i) => photoFromVariants(img.id, img.variants, i === 0 ? title : numbered(title, i + 1)))
     .filter((p): p is SitePhoto => p !== null);
   const list = await getSiteData();
   return { id: uz.id, slug: uz.slug, category: uz.category, featured: list.projects.find((p) => p.id === uz.id)?.featured ?? false, title, description: both(uz.description, ru?.description), photos };

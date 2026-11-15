@@ -16,7 +16,7 @@ export function InquiryForm({ locale }: { locale: Locale }) {
     const phone = String(form.get("phone") ?? "").trim();
     const message = String(form.get("message") ?? "").trim();
     if (!name || !phone || !message) {
-      setError(locale === "uz" ? "Barcha maydonlarni to‘ldiring." : "Заполните все поля.");
+      setError(t.formRequired);
       return;
     }
     const text = encodeURIComponent(`${name}\n${phone}\n${message}`);
