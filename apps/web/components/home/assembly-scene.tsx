@@ -17,8 +17,10 @@ type Materials = Record<MatKey, THREE.MeshStandardMaterial>;
 
 /**
  * Adaptive quality, three tiers of the same room:
- *  - full:     a desktop with a graphics card - shadows, clear-coated wood with bump, antialiasing, up to 60 fps.
- *  - light:    phones and weak machines - small veneer maps, no shadow map, plain standard material, 30 fps, 1 pixel per pixel.
+ *  - full:     any device with a graphics card and a normal amount of power (phones included) - the original picture:
+ *              shadows, clear-coated wood with bump, antialiasing, up to 60 fps.
+ *  - light:    a graphics card, but a weak machine (4 cores or fewer, or 4 GB of memory or less) - no shadow map, plain
+ *              standard material, 30 fps; still antialiased and full-size veneer maps.
  *  - software: no graphics card at all (the browser draws with the CPU, as in PageSpeed's lab and in some virtual machines).
  *              Everything of "light", and no prefiltered reflection map: building it takes seconds of blocked page on a CPU.
  *              The room is lit by the lamps and a brighter sky light instead.
@@ -40,14 +42,13 @@ function softwareRenderer(): boolean {
 
 function pickQuality(): Quality {
   if (typeof window === "undefined") return { tier: "full", aa: true, shadows: true, physical: true, bump: true, wood: [1024, 512], env: 256, extraLights: true, fps: 60, dpr: [1, 1.5], skyBoost: 1 };
-  const weak = window.matchMedia("(max-width: 860px), (pointer: coarse)").matches
-    || (navigator.hardwareConcurrency || 8) <= 4
+  const weak = (navigator.hardwareConcurrency || 8) <= 4
     || ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
   const soft = softwareRenderer();
   const forced = new URLSearchParams(window.location.search).get("quality"); // ?quality=full|light|software, for testing
   const tier = forced === "full" || forced === "light" || forced === "software" ? forced : soft ? "software" : weak ? "light" : "full";
   if (tier === "full") return { tier, aa: true, shadows: true, physical: true, bump: true, wood: [1024, 512], env: 256, extraLights: true, fps: 60, dpr: [1, 1.5], skyBoost: 1 };
-  if (tier === "light") return { tier, aa: false, shadows: false, physical: false, bump: false, wood: [512, 256], env: 128, extraLights: false, fps: 30, dpr: 1, skyBoost: 1 };
+  if (tier === "light") return { tier, aa: true, shadows: false, physical: false, bump: false, wood: [1024, 512], env: 256, extraLights: false, fps: 30, dpr: [1, 1.5], skyBoost: 1 };
   return { tier, aa: false, shadows: false, physical: false, bump: false, wood: [512, 256], env: 0, extraLights: false, fps: 24, dpr: 1, skyBoost: 2.4 };
 }
 const Q = pickQuality();
