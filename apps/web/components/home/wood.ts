@@ -29,7 +29,7 @@ function makeNoise(seed: number): Noise {
   };
 }
 
-export interface WoodMaps { map: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture }
+export interface WoodMaps { map: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture | null }
 
 // dark heartwood -> mid -> light sapwood streaks
 const STOPS: [number, number, number, number][] = [
@@ -51,7 +51,7 @@ function ramp(t: number, out: number[]) {
   }
 }
 
-export function createWoodMaps(width = 2048, height = 1024): WoodMaps {
+export function createWoodMaps(width = 2048, height = 1024, withBump = true): WoodMaps {
   const n = makeNoise(20261114);
   const mk = () => { const c = document.createElement("canvas"); c.width = width; c.height = height; return c; };
   const cCol = mk(), cRough = mk(), cBump = mk();
@@ -79,7 +79,7 @@ export function createWoodMaps(width = 2048, height = 1024): WoodMaps {
       const r = Math.round(255 * Math.min(1, Math.max(0, 0.46 + 0.34 * (1 - t) + pore)));
       dRough.data[i] = r; dRough.data[i + 1] = r; dRough.data[i + 2] = r; dRough.data[i + 3] = 255;
       const b = Math.round(255 * Math.min(1, Math.max(0, 0.25 + t * 0.75)));
-      dBump.data[i] = b; dBump.data[i + 1] = b; dBump.data[i + 2] = b; dBump.data[i + 3] = 255;
+      if (withBump) { dBump.data[i] = b; dBump.data[i + 1] = b; dBump.data[i + 2] = b; dBump.data[i + 3] = 255; }
     }
   }
   gCol.putImageData(dCol, 0, 0); gRough.putImageData(dRough, 0, 0); gBump.putImageData(dBump, 0, 0);
@@ -90,7 +90,7 @@ export function createWoodMaps(width = 2048, height = 1024): WoodMaps {
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     return t;
   };
-  return { map: tex(cCol, true), roughnessMap: tex(cRough, false), bumpMap: tex(cBump, false) };
+  return { map: tex(cCol, true), roughnessMap: tex(cRough, false), bumpMap: withBump ? tex(cBump, false) : null };
 }
 
 /**
