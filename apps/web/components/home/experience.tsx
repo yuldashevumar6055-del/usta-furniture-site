@@ -37,13 +37,23 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
   const root = useRef<HTMLDivElement>(null);
   const stage = useMemo(createStage, []);
   const [ready, setReady] = useState(false);
+  const [mountScene, setMountScene] = useState(false);
+  const [sceneOn, setSceneOn] = useState(false);
   const [error, setError] = useState("");
   const t = homeTexts[locale];
   const c = copy[locale];
   const { contacts } = data;
 
-  // If WebGL never starts, do not leave the visitor behind the loader.
-  useEffect(() => { const id = window.setTimeout(() => setReady(true), 7000); return () => window.clearTimeout(id); }, []);
+  // The heading and buttons must not wait for WebGL: start the 3D room only after the first paint, when the browser is
+  // idle, and lift the loader after at most 1.4 s even if the room is still being built (it fades in when ready).
+  useEffect(() => {
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    const start = () => setMountScene(true);
+    const useIdle = typeof w.requestIdleCallback === "function";
+    const idle = useIdle ? w.requestIdleCallback!(start, { timeout: 1200 }) : window.setTimeout(start, 400);
+    const id = window.setTimeout(() => setReady(true), 1400);
+    return () => { window.clearTimeout(id); if (useIdle) w.cancelIdleCallback?.(idle); else window.clearTimeout(idle); };
+  }, []);
 
   // The furniture show plays by itself as soon as the scene is ready: the visitor does not have to scroll to make it move.
   useEffect(() => {
@@ -204,7 +214,9 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
         {/* 1. Self-playing furniture show, one screen high */}
         <section className="px-hero" id="top" aria-label={t.heroLine1 + " " + t.heroLine2}>
           <div className="px-stage">
-            <div className="px-canvas"><AssemblyScene stage={stage} unit={t.mm} rtl={dirOf(locale) === "rtl"} onReady={() => setReady(true)} /></div>
+            <div className={`px-canvas${sceneOn ? " is-on" : ""}`}>
+              {mountScene && <AssemblyScene stage={stage} unit={t.mm} rtl={dirOf(locale) === "rtl"} onReady={() => { setReady(true); setSceneOn(true); }} />}
+            </div>
             <div className="px-vignette" aria-hidden="true" />
 
             <div className="px-intro">
