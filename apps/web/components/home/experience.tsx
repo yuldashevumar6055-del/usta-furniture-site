@@ -49,9 +49,10 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
   useEffect(() => {
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
     const start = () => setMountScene(true);
-    const idle = w.requestIdleCallback ? w.requestIdleCallback(start, { timeout: 1200 }) : window.setTimeout(start, 400);
+    const useIdle = typeof w.requestIdleCallback === "function";
+    const idle = useIdle ? w.requestIdleCallback!(start, { timeout: 1200 }) : window.setTimeout(start, 400);
     const id = window.setTimeout(() => setReady(true), 1400);
-    return () => { window.clearTimeout(id); if (w.requestIdleCallback && w.cancelIdleCallback) w.cancelIdleCallback(idle); else window.clearTimeout(idle); };
+    return () => { window.clearTimeout(id); if (useIdle) w.cancelIdleCallback?.(idle); else window.clearTimeout(idle); };
   }, []);
 
   // The furniture show plays by itself as soon as the scene is ready: the visitor does not have to scroll to make it move.
