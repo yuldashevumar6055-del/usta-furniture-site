@@ -61,7 +61,8 @@ html.lenis { scroll-behavior: auto !important; }
   background: color-mix(in srgb-linear, #ebe5da calc(var(--dawn) * 100%), #161412);
   color: color-mix(in srgb, #1b1917 calc(var(--dawn) * 100%), #efe9df);
 }
-.px-canvas { position: absolute; inset: 0; }
+.px-canvas { position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s ease; }
+.px-canvas.is-on { opacity: 1; }
 .px-canvas canvas { display: block; }
 .px-nogl { position: absolute; inset: 0; background: url("/images/projects/38866.webp") center / cover; opacity: .5; }
 /* The lit room is light: darken the bottom (heading, buttons), the top (menu) and the right edge (caption) so the text stays readable. */

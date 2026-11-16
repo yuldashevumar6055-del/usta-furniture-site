@@ -15,8 +15,16 @@ const DARK = new THREE.Color("#161412");
 
 type Materials = Record<MatKey, THREE.MeshStandardMaterial> & { walnut: THREE.MeshPhysicalMaterial };
 
+/** Phones and weak machines get a lighter picture: small veneer maps, no shadows, no antialiasing, one pixel per pixel.
+ *  (Painting the 2048x1024 veneer maps alone froze the main thread for seconds on a phone.) */
+const LOW_POWER = typeof window !== "undefined" && (
+  window.matchMedia("(max-width: 860px), (pointer: coarse)").matches
+  || (navigator.hardwareConcurrency || 8) <= 4
+  || ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4
+);
+
 function createMaterials(): Materials {
-  const maps = createWoodMaps();
+  const maps = LOW_POWER ? createWoodMaps(512, 256) : createWoodMaps(1024, 512);
   return {
     walnut: new THREE.MeshPhysicalMaterial({
       map: maps.map, roughnessMap: maps.roughnessMap, roughness: 0.78, bumpMap: maps.bumpMap, bumpScale: 0.9,
@@ -345,13 +353,13 @@ function Showroom({ stage, onReady, labels, rtl }: { stage: Stage; onReady?: () 
       <hemisphereLight ref={hemi} args={["#fff4e2", "#3a2c20", 0.1]} />
       <spotLight
         ref={spot} position={[0.6, 6.6, 3.4]} angle={0.85} penumbra={0.95} decay={2} intensity={260} color="#ffe2bd"
-        castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={6}
+        castShadow={!LOW_POWER} shadow-mapSize={[1024, 1024]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={6}
       />
       <directionalLight ref={sun} position={[3.5, 4.5, 4]} intensity={0} color="#fff1dd" />
       <directionalLight ref={rim} position={[-2.5, 3, -5]} intensity={1.5} color="#b9cdf5" />
       <pointLight ref={sweep} position={[0, 1.1, 1.9]} intensity={0} distance={7} decay={2} color="#fff6e8" />
 
-      <Environment resolution={256} frames={1}>
+      <Environment resolution={LOW_POWER ? 128 : 256} frames={1}>
         <Lightformer form="rect" intensity={3.2} color="#fff1dc" position={[0, 5, 1.5]} rotation-x={Math.PI / 2} scale={[9, 4, 1]} />
         <Lightformer form="rect" intensity={1.7} color="#ffd7ac" position={[-6, 2, 1]} rotation-y={Math.PI / 2} scale={[5, 3, 1]} />
         <Lightformer form="rect" intensity={1.1} color="#cfdcf7" position={[6, 2.5, -1]} rotation-y={-Math.PI / 2} scale={[5, 3, 1]} />
@@ -381,9 +389,9 @@ export default function AssemblyScene({ stage, unit, rtl = false, onReady }: { s
     <div ref={box} style={{ position: "absolute", inset: 0 }}>
     <Canvas
       frameloop={onScreen ? "always" : "never"}
-      shadows="percentage"
-      dpr={[1, 1.5]}
-      gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
+      shadows={LOW_POWER ? false : "percentage"}
+      dpr={LOW_POWER ? 1 : [1, 1.5]}
+      gl={{ antialias: !LOW_POWER, alpha: true, powerPreference: "high-performance" }}
       camera={{ fov: 30, near: 0.1, far: 80, position: [-6, 4, 10] }}
       style={{ pointerEvents: "none" }}
       fallback={<div className="px-nogl" />}
