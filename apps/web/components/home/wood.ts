@@ -51,7 +51,29 @@ function ramp(t: number, out: number[]) {
   }
 }
 
+/** Lets the browser breathe between slices of work (input, painting), so no single task blocks the page for long. */
+export const yieldNow = (): Promise<void> => {
+  const sch = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  return sch?.yield ? sch.yield() : new Promise((resolve) => setTimeout(resolve, 0));
+};
+
+/** Same maps, painted row by row in slices of about `sliceMs`, with the page free to run between them. */
+export async function createWoodMapsAsync(width: number, height: number, withBump: boolean, sliceMs = 6): Promise<WoodMaps> {
+  const job = paintWood(width, height, withBump);
+  let t = performance.now();
+  for (;;) {
+    const step = job.next();
+    if (step.done) return step.value;
+    if (performance.now() - t > sliceMs) { await yieldNow(); t = performance.now(); }
+  }
+}
+
 export function createWoodMaps(width = 2048, height = 1024, withBump = true): WoodMaps {
+  const job = paintWood(width, height, withBump);
+  for (;;) { const step = job.next(); if (step.done) return step.value; }
+}
+
+function* paintWood(width: number, height: number, withBump: boolean): Generator<void, WoodMaps> {
   const n = makeNoise(20261114);
   const mk = () => { const c = document.createElement("canvas"); c.width = width; c.height = height; return c; };
   const cCol = mk(), cRough = mk(), cBump = mk();
@@ -81,6 +103,7 @@ export function createWoodMaps(width = 2048, height = 1024, withBump = true): Wo
       const b = Math.round(255 * Math.min(1, Math.max(0, 0.25 + t * 0.75)));
       if (withBump) { dBump.data[i] = b; dBump.data[i + 1] = b; dBump.data[i + 2] = b; dBump.data[i + 3] = 255; }
     }
+    yield;
   }
   gCol.putImageData(dCol, 0, 0); gRough.putImageData(dRough, 0, 0); gBump.putImageData(dBump, 0, 0);
   const tex = (c: HTMLCanvasElement, srgb: boolean) => {

@@ -254,7 +254,7 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
             <p className="px-label px-mono"><span>01</span>{t.aboutLabel}</p>
             <p className="px-statement">{c.introText.split(" ").map((w, i) => <span className="w" key={i}>{w} </span>)}</p>
             <div className="px-about-grid">
-              {data.aboutPhoto && <figure className="px-about-photo px-parallax"><Photo photo={data.aboutPhoto} sizes="(max-width: 860px) 100vw, 60vw" /></figure>}
+              {data.aboutPhoto && <figure className="px-about-photo px-parallax"><Photo photo={data.aboutPhoto} sizes="(max-width: 860px) calc(100vw - 36px), 60vw" /></figure>}
               <div className="px-about-side">
                 <p className="px-rise">{t.aboutSide}</p>
                 <dl className="px-stats">
@@ -277,7 +277,7 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
               {data.works.map((w, i) => (
                 <article className="px-work" key={w.href}>
                   <Link href={w.href}>
-                    <div className="px-work-frame" style={{ ["--ar" as string]: w.ratio }}><Photo photo={w} sizes="(max-width: 860px) 100vw, 60vw" /></div>
+                    <div className="px-work-frame" style={{ ["--ar" as string]: w.ratio }}><Photo photo={w} sizes="(max-width: 860px) calc(100vw - 36px), 60vw" /></div>
                     <div className="px-work-cap">
                       <span className="px-mono">{pad(i + 1)}</span>
                       <h3>{w.title}</h3>
