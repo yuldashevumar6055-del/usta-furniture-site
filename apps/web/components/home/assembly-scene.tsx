@@ -2,13 +2,13 @@
 
 // The 3D half of the hero. It owns no animation logic: every frame it copies the self-playing Stage (see models.ts)
 // onto real meshes, the camera and the lights.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { applyWoodUV, createWoodMaps } from "./wood";
+import { applyWoodUV, createWoodMapsAsync, yieldNow } from "./wood";
 import { ALL_PARTS, MODELS, ROOM, type MatKey, type ModelDef, type PartDef, type Stage } from "./models";
 
 const DARK = new THREE.Color("#161412");
@@ -52,8 +52,8 @@ function pickQuality(): Quality {
 }
 const Q = pickQuality();
 
-function createMaterials(): Materials {
-  const maps = createWoodMaps(Q.wood[0], Q.wood[1], Q.bump);
+async function createMaterials(): Promise<Materials> {
+  const maps = await createWoodMapsAsync(Q.wood[0], Q.wood[1], Q.bump);
   const grain = { map: maps.map, roughnessMap: maps.roughnessMap, roughness: 0.78, ...(maps.bumpMap ? { bumpMap: maps.bumpMap, bumpScale: 0.9 } : {}) };
   return {
     walnut: Q.physical
@@ -235,19 +235,41 @@ function FrameDriver({ fps, active }: { fps: number; active: boolean }) {
   return null;
 }
 
-function Showroom({ stage, onReady, labels, rtl }: { stage: Stage; onReady?: () => void; labels: Labels; rtl: boolean }) {
-  const { scene, camera, size } = useThree();
-  const built = useMemo(() => {
-    const materials = createMaterials();
-    const root = new THREE.Group();
-    const objects = ALL_PARTS.map(({ def }, i) => { const o = buildPart(def, materials, i * 7.31 + 1.7); root.add(o); return o; });
-    const lines = MODELS.map((m) => ({
+/** Builds the room's geometry and materials in short slices (about 6 ms each) instead of one long task. */
+async function buildScene() {
+  const materials = await createMaterials();
+  const root = new THREE.Group();
+  const objects: THREE.Object3D[] = [];
+  let t = performance.now();
+  const slice = async () => { if (performance.now() - t > 6) { await yieldNow(); t = performance.now(); } };
+  for (let i = 0; i < ALL_PARTS.length; i++) { const o = buildPart(ALL_PARTS[i].def, materials, i * 7.31 + 1.7); root.add(o); objects.push(o); await slice(); }
+  const lines = [];
+  for (const m of MODELS) {
+    lines.push({
       ghost: new THREE.LineSegments(buildGhost(m), new THREE.LineBasicMaterial({ color: "#e3d3b4", transparent: true, opacity: 0, depthWrite: false })),
       dims: new THREE.LineSegments(buildDims(m), new THREE.LineBasicMaterial({ color: "#e3d3b4", transparent: true, opacity: 0, depthWrite: false })),
-    }));
-    for (const l of lines) root.add(l.ghost, l.dims);
-    return { materials, root, objects, lines, pool: poolTexture() };
+    });
+    await slice();
+  }
+  for (const l of lines) root.add(l.ghost, l.dims);
+  return { materials, root, objects, lines, pool: poolTexture() };
+}
+type Built = Awaited<ReturnType<typeof buildScene>>;
+interface ShowroomProps { stage: Stage; onReady?: () => void; onBuilt?: () => void; labels: Labels; rtl: boolean }
+
+function Showroom(props: ShowroomProps) {
+  const [built, setBuilt] = useState<Built | null>(null);
+  useEffect(() => {
+    let alive = true;
+    buildScene().then((b) => { if (alive) setBuilt(b); });
+    return () => { alive = false; };
   }, []);
+  return built ? <ShowroomScene {...props} built={built} /> : null;
+}
+
+function ShowroomScene({ stage, onReady, onBuilt, labels, rtl, built }: ShowroomProps & { built: Built }) {
+  const { scene, camera, size } = useThree();
+  useEffect(() => { onBuilt?.(); }, [onBuilt]);
   const labelModel = useRef(-1);
   const viewOffset = useRef("");
 
@@ -436,6 +458,8 @@ export default function AssemblyScene({ stage, unit, rtl = false, onReady }: { s
   // page scrolls smoothly (an always-running canvas costs every frame, also on phones).
   const box = useRef<HTMLDivElement>(null);
   const [onScreen, setOnScreen] = useState(true);
+  const [built, setBuilt] = useState(false);
+  const onBuilt = useCallback(() => setBuilt(true), []);
   useEffect(() => {
     const el = box.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
@@ -454,8 +478,8 @@ export default function AssemblyScene({ stage, unit, rtl = false, onReady }: { s
       style={{ pointerEvents: "none" }}
       fallback={<div className="px-nogl" />}
     >
-      <FrameDriver fps={Q.fps} active={onScreen} />
-      <Showroom stage={stage} onReady={onReady} labels={labels} rtl={rtl} />
+      <Showroom stage={stage} onReady={onReady} onBuilt={onBuilt} labels={labels} rtl={rtl} />
+      {built && <FrameDriver fps={Q.fps} active={onScreen} />}
     </Canvas>
     <span ref={w} className="px-dim" />
     <span ref={h} className="px-dim" />
