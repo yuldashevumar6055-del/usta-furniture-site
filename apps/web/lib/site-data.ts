@@ -30,7 +30,7 @@ export interface SiteProject {
 }
 export interface SiteData { source: "api" | "built-in"; projects: SiteProject[]; categories: SiteCategory[] }
 
-const apiBase = () => (process.env.SITE_API_URL?.trim() ?? "").replace(/\/+$/, "");
+export const apiBase = () => (process.env.SITE_API_URL?.trim() ?? "").replace(/\/+$/, "");
 
 async function getJson<T>(path: string): Promise<T> {
   const res = await fetch(apiBase() + path, { next: { revalidate: REVALIDATE_SECONDS } });

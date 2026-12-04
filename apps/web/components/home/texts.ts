@@ -1,11 +1,9 @@
-// Wording of the animated home page, in every site language. The workshop's own texts and facts come from
-// brand/brand.json. Words shared with the rest of the site (contact labels, form fields) come from lib/content.ts.
+// Wording of the animated home page, in every site language. The workshop's own texts and facts are
+// added by homeCopy() below. Words shared with the rest of the site (contact labels, form fields) come from lib/content.ts.
 import type { Locale } from "@/lib/content";
-import { brandTexts } from "../../lib/brand.ts";
+import { brandTexts, type Brand } from "../../lib/brand.ts";
 
 export interface HomeTexts {
-  heroLine1: string;
-  heroLine2: string;
   rulerLabel: string;
   /** Captions of the pieces in the 3D show, in the order of MODELS in models.ts. */
   pieces: { name: string }[];
@@ -14,16 +12,10 @@ export interface HomeTexts {
   mm: string;
   nav: { about: string; works: string; craft: string };
   aboutLabel: string;
-  aboutSide: string;
-  stats: { since: string; sinceText: string; projects: string; projectsText: string };
-  reasons: string[];
   worksLabel: string;
-  worksTitle: string;
-  worksTitleEm: string;
   craftLabel: string;
   craftTitle: string;
   craftTitleEm: string;
-  craftSteps: string[];
   contactLabel: string;
   contactTitleEm: string;
   formNote: string;
@@ -32,18 +24,8 @@ export interface HomeTexts {
   menu: string;
 }
 
-const ownTexts = (locale: Locale) => {
-  const t = brandTexts(locale);
-  return {
-    heroLine1: t.heroLine1, heroLine2: t.heroLine2, aboutSide: t.aboutText,
-    stats: { since: t.yearsValue, sinceText: t.yearsLabel, projects: t.projectsValue, projectsText: t.projectsLabel },
-    reasons: t.reasons, worksTitle: t.worksTitle, worksTitleEm: t.worksTitleEm, craftSteps: t.steps.map((s) => s.text),
-  };
-};
-
 export const homeTexts: Record<Locale, HomeTexts> = {
   ru: {
-    ...ownTexts("ru"),
     rulerLabel: "Сборка",
     pieces: [
       { name: "Комод" },
@@ -70,7 +52,6 @@ export const homeTexts: Record<Locale, HomeTexts> = {
     menu: "Основная навигация",
   },
   uz: {
-    ...ownTexts("uz"),
     rulerLabel: "Yig‘ish",
     pieces: [
       { name: "Komod" },
@@ -97,7 +78,6 @@ export const homeTexts: Record<Locale, HomeTexts> = {
     menu: "Asosiy navigatsiya",
   },
   en: {
-    ...ownTexts("en"),
     rulerLabel: "Assembly",
     pieces: [
       { name: "Sideboard" },
@@ -124,7 +104,6 @@ export const homeTexts: Record<Locale, HomeTexts> = {
     menu: "Main navigation",
   },
   ar: {
-    ...ownTexts("ar"),
     rulerLabel: "التجميع",
     pieces: [
       { name: "كومود" },
@@ -151,3 +130,18 @@ export const homeTexts: Record<Locale, HomeTexts> = {
     menu: "التنقل الرئيسي",
   },
 };
+
+/** The wording above together with the workshop's own texts. A figure that is not known (null) is left out. */
+export const homeCopy = (locale: Locale, b: Brand) => {
+  const t = brandTexts(locale, b);
+  return {
+    ...homeTexts[locale],
+    heroLine1: t.heroLine1, heroLine2: t.heroLine2, aboutSide: t.aboutText, reasons: t.reasons,
+    stats: [
+      ...(b.foundedYear === null ? [] : [{ n: t.yearsValue, text: t.yearsLabel }]),
+      ...(b.projectsDone === null ? [] : [{ n: t.projectsValue, text: t.projectsLabel }]),
+    ],
+    worksTitle: t.worksTitle, worksTitleEm: t.worksTitleEm, craftSteps: t.steps.map((s) => s.text),
+  };
+};
+export type HomeCopy = ReturnType<typeof homeCopy>;

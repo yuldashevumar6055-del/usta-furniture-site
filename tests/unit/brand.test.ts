@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkBrand, readBrand } from "../../apps/web/scripts/brand.mjs";
-import { brand, brandCss, brandTexts } from "../../apps/web/lib/brand.ts";
-import { copy, LOCALES } from "../../apps/web/lib/content.ts";
-import { homeTexts } from "../../apps/web/components/home/texts.ts";
+import { brand, brandCss, brandTexts, type Brand } from "../../apps/web/lib/brand.ts";
+import { LOCALES, siteCopy } from "../../apps/web/lib/content.ts";
+import { homeCopy } from "../../apps/web/components/home/texts.ts";
 
 const ROOT = join(import.meta.dirname, "../..");
 const read = (f: string) => readFileSync(join(ROOT, f), "utf8").replace(/\r\n/g, "\n");
@@ -14,6 +14,14 @@ const walk = (d: string): string[] => readdirSync(join(ROOT, d), { withFileTypes
   e.isDirectory() ? (["node_modules", ".next"].includes(e.name) ? [] : walk(`${d}/${e.name}`)) : [`${d}/${e.name}`]);
 
 test("brand.json is complete and correct", () => assert.deepEqual(checkBrand(readBrand()), []));
+
+test("the starter for a new client is correct and repeats none of USTA's promises", () => {
+  const starter = JSON.parse(read("apps/web/brand/template.json")) as Brand;
+  assert.deepEqual(checkBrand(starter), []);
+  assert.equal(starter.showBuiltInWorks, false);
+  assert.deepEqual([starter.foundedYear, starter.projectsDone, ...Object.values(starter.contacts)], [null, null, "", "", ""]);
+  assert.doesNotMatch(JSON.stringify(starter), /\busta\b|أوستا|1999|2000|premium|премиаль|راق/i);
+});
 
 test("the site icon is the one from the brand folder (npm run brand:check copies it)", () =>
   assert.equal(read("apps/web/app/icon.svg"), read("apps/web/brand/icon.svg")));
@@ -33,9 +41,9 @@ test("mistakes in brand.json are reported by field name", () => {
 
 test("facts are filled in and no {placeholder} reaches the page", () => {
   for (const l of LOCALES) {
-    assert.doesNotMatch(JSON.stringify([brandTexts(l), copy[l], homeTexts[l]]), /\{(logo|name|year|projects)\}/, l);
-    assert.ok(homeTexts[l].stats.since.includes(String(brand.foundedYear)), l);
-    assert.ok(homeTexts[l].stats.projects.includes(String(brand.projectsDone)), l);
+    assert.doesNotMatch(JSON.stringify([brandTexts(l), siteCopy(l, brand), homeCopy(l, brand)]), /\{(logo|name|year|projects)\}/, l);
+    const figures = homeCopy(l, brand).stats.map((s) => s.n).join(" ");
+    for (const n of [brand.foundedYear, brand.projectsDone]) if (n !== null) assert.ok(figures.includes(String(n)), l);
   }
 });
 

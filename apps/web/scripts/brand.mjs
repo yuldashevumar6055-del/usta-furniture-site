@@ -34,8 +34,9 @@ export function checkBrand(b) {
   if (!/^[a-z][a-z0-9-]{1,30}[a-z0-9]$/.test(b.id ?? "")) errors.push("id: только маленькие латинские буквы, цифры и дефис, например: artmebel");
   text(b.logo, "logo");
   for (const l of LOCALES) text(b.name?.[l], `name.${l}`);
-  if (!Number.isInteger(b.foundedYear) || b.foundedYear < 1800 || b.foundedYear > new Date().getFullYear()) errors.push("foundedYear: нужен год основания числом, например: 2010");
-  if (!Number.isInteger(b.projectsDone) || b.projectsDone < 1) errors.push("projectsDone: нужно целое число, например: 300");
+  // null: not known yet, the site does not show the figure.
+  if (b.foundedYear !== null && (!Number.isInteger(b.foundedYear) || b.foundedYear < 1800 || b.foundedYear > new Date().getFullYear())) errors.push("foundedYear: нужен год основания числом, например: 2010, или null, если не показывать");
+  if (b.projectsDone !== null && (!Number.isInteger(b.projectsDone) || b.projectsDone < 1)) errors.push("projectsDone: нужно целое число, например: 300, или null, если не показывать");
   contact("phone", /^\+\d[\d ()-]{7,20}$/, "+998 90 000 00 00");
   contact("telegram", /^(?:(?:https?:\/\/)?t\.me\/|@)?[A-Za-z0-9_]{3,32}$/, "https://t.me/name");
   contact("whatsapp", /^https:\/\/wa\.me\/\d+$/, "https://wa.me/998900000000");
@@ -49,7 +50,7 @@ export function checkBrand(b) {
     const t = b.texts?.[l];
     if (!t) { errors.push(`texts.${l}: нет текстов на этом языке`); continue; }
     for (const key of TEXTS) text(t[key], `texts.${l}.${key}`);
-    if (!Array.isArray(t.reasons) || !t.reasons.length) errors.push(`texts.${l}.reasons: нужен список преимуществ`);
+    if (!Array.isArray(t.reasons) || t.reasons.length !== 3) errors.push(`texts.${l}.reasons: нужно ровно 3 преимущества`);
     else t.reasons.forEach((r, i) => text(r, `texts.${l}.reasons[${i + 1}]`));
     if (!Array.isArray(t.steps) || t.steps.length !== 4) errors.push(`texts.${l}.steps: нужно ровно 4 этапа работы`);
     else t.steps.forEach((s, i) => { text(s?.title, `texts.${l}.steps[${i + 1}].title`); text(s?.text, `texts.${l}.steps[${i + 1}].text`); });

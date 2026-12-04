@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { brand } from "@/lib/brand";
 import type { Locale } from "@/lib/content";
 import { copy } from "@/lib/content";
 import { LanguageSwitcher } from "./language-switcher";
 
-export function SiteHeader({ locale, overlay = false }: { locale: Locale; overlay?: boolean }) {
+export function SiteHeader({ locale, logo, overlay = false }: { locale: Locale; logo: string; overlay?: boolean }) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const t = copy[locale];
@@ -23,7 +22,7 @@ export function SiteHeader({ locale, overlay = false }: { locale: Locale; overla
   return (
     <header className={className}>
       <div className="header-inner">
-        <Link href={`/${locale}`} className="wordmark" aria-label={t.nav.home}>{brand.logo}</Link>
+        <Link href={`/${locale}`} className="wordmark" aria-label={t.nav.home}>{logo}</Link>
         <button className="menu-toggle" type="button" aria-expanded={open} aria-controls="primary-navigation" aria-label={open ? t.menuClose : t.menuOpen} onClick={() => setOpen(!open)}>
           <span className={open ? "menu-icon is-open" : "menu-icon"} aria-hidden="true"><i /><i /></span>
         </button>

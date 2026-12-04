@@ -16,6 +16,8 @@ import { createInquiry, findInquiryByRequestId, processOutbox, validateInquiry }
 import type { TelegramConfig } from "./telegram/notify.ts";
 import { consumeInquiryRateLimit, consumeRateLimit, INQUIRY_RATE_WINDOW_MS } from "./telegram/rate-limit.ts";
 import { listAudit } from "./audit.ts";
+import { readSiteSettings, saveSiteSettings } from "./site-settings.ts";
+import { parseSiteSettings } from "../../web/lib/site-settings.ts";
 import { messageForCode } from "../../../packages/shared/src/admin-messages.ts";
 import { d1Db } from "./adapters/d1.ts";
 import type { D1Like } from "./adapters/d1.ts";
@@ -194,6 +196,7 @@ export function createApp(d: Deps) {
           return new Response(bytes as Uint8Array<ArrayBuffer>, { status: 200, headers: { "content-type": key.endsWith(".webp") ? "image/webp" : "image/jpeg", "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff", ...cors } });
         }
         if (m === "GET" && p === "/api/public/categories") return out(200, { categories: await listCategories(d.db) }, { "cache-control": "public, max-age=300" });
+        if (m === "GET" && p === "/api/public/site") return out(200, { settings: await readSiteSettings(d.db) }, { "cache-control": "public, max-age=30" });
         if (m === "POST" && p === "/api/public/inquiries") {
           const body = inquiryBody(await readJsonObject(req, INQUIRY_JSON_LIMIT));
           if (body.website) {
@@ -356,6 +359,15 @@ export function createApp(d: Deps) {
         if ((g = p.match(/^\/api\/admin\/uploads\/([\w-]+)\/parts\/(\d+)$/)) && m === "PUT") {
           const r = await putPart({ db: d.db, clock: d.clock, store: d.originals, sessionId: g[1], partNumber: Number(g[2]), bytes: await readBinaryBody(req, MAX_MULTIPART_PART_BYTES), clientMd5: req.headers.get("x-part-md5") ?? "", requireNoGps: d.requireNoGps });
           return r.ok ? out(200, { ok: true }) : fail(r.reason);
+        }
+        if (m === "GET" && p === "/api/admin/site") return out(200, { settings: await readSiteSettings(d.db) });
+        if (m === "PUT" && p === "/api/admin/site") {
+          const body = await json(SMALL_JSON_LIMIT * 16);
+          onlyFields(body, ["settings"]);
+          const parsed = parseSiteSettings(body.settings);
+          if (!parsed.ok) return out(422, { error: "request_invalid", message: messageForCode(lang, "request_invalid"), fields: parsed.fields });
+          await saveSiteSettings(d.db, d.clock, actor, parsed.value);
+          return out(200, { settings: parsed.value });
         }
         if (m === "GET" && p === "/api/admin/audit") {
           onlyParameters(url.searchParams, ["limit"]);

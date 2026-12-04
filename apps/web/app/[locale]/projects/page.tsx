@@ -4,7 +4,8 @@ import { BackButton } from "@/components/back-button";
 import { ProjectFilter } from "@/components/project-filter";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { copy, isLocale, languageAlternates, type Locale } from "@/lib/content";
+import { copy, isLocale, languageAlternates, siteCopy, type Locale } from "@/lib/content";
+import { getBrand } from "@/lib/site-brand";
 import { getSiteData } from "@/lib/site-data";
 
 // Re-check the works from the admin panel every 60 s (Next.js needs a literal here; same value as REVALIDATE_SECONDS).
@@ -27,10 +28,11 @@ export default async function ProjectsPage({ params, searchParams }: { params: P
   const category = Array.isArray(rawCategory) ? rawCategory[0] : rawCategory;
   const { projects, categories } = await getSiteData();
   const initialCategory = category && projects.some((project) => project.category === category) ? category : "all";
-  const t = copy[locale];
+  const brand = await getBrand();
+  const t = siteCopy(locale, brand);
   return (
     <>
-      <SiteHeader locale={locale} />
+      <SiteHeader locale={locale} logo={brand.logo} />
       <main className="catalog-page page-width">
         <div className="catalog-intro">
           <BackButton href={`/${locale}`} label={t.backHome} />

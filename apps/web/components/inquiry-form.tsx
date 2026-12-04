@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { brand } from "@/lib/brand";
 import type { Locale } from "@/lib/content";
 import { copy, getContactLinks } from "@/lib/content";
 
 export function InquiryForm({ locale }: { locale: Locale }) {
   const t = copy[locale];
-  const links = getContactLinks();
+  const links = getContactLinks(brand.contacts);
   const [error, setError] = useState("");
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

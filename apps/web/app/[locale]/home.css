@@ -69,7 +69,7 @@ html.lenis { scroll-behavior: auto !important; }
 .px-intro { position: absolute; left: var(--gutter); right: var(--gutter); bottom: clamp(72px, 13vh, 150px); pointer-events: none; }
 .px-intro-actions { margin-top: clamp(22px, 4vh, 40px); display: flex; flex-wrap: wrap; align-items: center; gap: 14px 30px; opacity: 0; pointer-events: auto; }
 .px-intro h1 { font: 300 clamp(46px, 9.4vw, 172px)/.93 var(--display); letter-spacing: -.025em; }
-.px-intro h1 em { color: #d9bd8c; }
+.px-intro h1 em { color: var(--brass-pale, #d9bd8c); }
 .px-line { display: block; overflow: hidden; padding-bottom: .14em; margin-bottom: -.14em; }
 .px-line > span { display: block; }
 
@@ -91,7 +91,7 @@ html.lenis { scroll-behavior: auto !important; }
 .px .px-btn-dark { background: var(--ink); color: #efe9df; }
 .px .px-btn-dark:hover { background: var(--walnut); }
 .px .px-btn-brass { background: var(--brass); color: var(--night); }
-.px .px-btn-brass:hover { background: #c7a26c; }
+.px .px-btn-brass:hover { background: var(--brass-hover, #c7a26c); }
 .px-link { display: inline-block; font: 500 16px/1.3 var(--body); padding-bottom: 4px; background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat; transition: background-size .35s cubic-bezier(.2, .7, .2, 1); }
 .px-link:hover { background-size: 0 1px; background-position: 100% 100%; }
 
@@ -190,7 +190,7 @@ html.lenis { scroll-behavior: auto !important; }
 .px-contact .px-label { color: #b6a892; }
 .px-contact-grid { margin-top: clamp(28px, 5vh, 56px); display: grid; grid-template-columns: 7fr 5fr; gap: clamp(40px, 7vw, 120px); align-items: start; }
 .px-contact h2 { font: 300 clamp(38px, 5.4vw, 90px)/1 var(--display); letter-spacing: -.02em; max-width: 14ch; }
-.px-contact h2 em { color: #d9bd8c; }
+.px-contact h2 em { color: var(--brass-pale, #d9bd8c); }
 .px-contact-text { margin-top: 22px; max-width: 42ch; color: #cbbfae; }
 .px-contact-list a { color: inherit; }
 .px-contact-list a:hover { color: var(--brass); }

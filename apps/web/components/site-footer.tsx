@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { brand } from "@/lib/brand";
 import type { Locale } from "@/lib/content";
-import { copy, getContactLinks } from "@/lib/content";
+import { getContactLinks, siteCopy } from "@/lib/content";
+import { getBrand } from "@/lib/site-brand";
 
-export function SiteFooter({ locale }: { locale: Locale }) {
-  const t = copy[locale];
-  const links = getContactLinks();
+export async function SiteFooter({ locale }: { locale: Locale }) {
+  const brand = await getBrand();
+  const t = siteCopy(locale, brand);
+  const links = getContactLinks(brand.contacts);
   return (
     <footer className="site-footer">
       <div className="footer-main">

@@ -1,5 +1,8 @@
 import photoSizes from "./project-photos.json" with { type: "json" };
-import { brand, brandTexts } from "./brand.ts";
+import { brand, brandTexts, type Brand } from "./brand.ts";
+import { telegramUserName } from "./site-settings.ts";
+
+export { telegramUserName };
 
 /** Site languages, in the order the language switcher shows them. The first one is the default. */
 export const LOCALES = ["uz", "ru", "en", "ar"] as const;
@@ -279,19 +282,9 @@ const builtInWorks: Project[] = [
 /** USTA's own works. Another workshop switches them off ("showBuiltInWorks": false) and adds its works in the admin panel. */
 export const projects: Project[] = brand.showBuiltInWorks ? builtInWorks : [];
 
-// Interface wording, the same for every workshop. The workshop's own texts come from brand/brand.json.
-const ownTexts = (locale: Locale) => {
-  const t = brandTexts(locale);
-  return {
-    brand: brand.logo, introText: t.aboutIntro, steps: t.steps.map((s) => s.title),
-    contactTitle: t.contactTitle, contactText: t.contactText, projectsIntro: t.projectsIntro,
-    footerLine: t.footerLine, footerLocation: t.location, metaTitle: t.siteTitle, metaDescription: t.siteDescription,
-  };
-};
-
+// Interface wording, the same for every workshop. The workshop's own texts are added by siteCopy() below.
 export const copy = {
   uz: {
-    ...ownTexts("uz"),
     nav: { home: "Bosh sahifa", projects: "Loyihalar", categories: "Kategoriyalar", about: "Biz haqimizda", contact: "Bog‘lanish" },
     heroEyebrow: "Buyurtma asosida mebel · O‘zbekiston",
     heroTitle: "Makoningizga ilhom beruvchi mebel tayyorlab beramiz.",
@@ -300,7 +293,7 @@ export const copy = {
     introLabel: "Ustaxona haqida", introTitle: "Yaxshi mebel — kundalik hayotning bir qismi.",
     categoriesLabel: "Yo‘nalishlar", categoriesTitle: "Har bir xona uchun yechim",
     featuredLabel: "Tanlangan ishlar", featuredTitle: "So‘nggi loyihalar", allProjects: "Barcha loyihalar",
-    whyLabel: `Nega ${brand.name.uz}`, whyTitle: "Ustalik mayda detallarda bilinadi.",
+    whyTitle: "Ustalik mayda detallarda bilinadi.",
     reasons: [
       { title: "Premium sifat", text: "Puxta ishlov va ishonchli materiallar." },
       { title: "Individual dizayn", text: "O‘lcham va makoningizga mos loyiha." },
@@ -315,14 +308,13 @@ export const copy = {
     formHint: "Xabar tanlangan aloqa ilovasida ochiladi; hech narsa avtomatik yuborilmaydi.",
     formRequired: "Barcha maydonlarni to‘ldiring.",
     projectsTitle: "Loyihalar",
-    filterAll: "Barchasi", projectCount: "loyiha",
+    filterAll: "Barchasi", noProjects: "Ishlarimiz tez orada shu yerda paydo bo‘ladi.", projectCount: "loyiha",
     details: "Loyiha haqida", category: "Yo‘nalish",
     related: "O‘xshash yo‘nalishlar", back: "Loyihalarga qaytish", backHome: "Bosh sahifaga qaytish", projectCta: "Shunga o‘xshash buyurtma",
     notFound: "Loyiha topilmadi", notFoundText: "Ushbu loyiha mavjud emas yoki manzil o‘zgargan.",
     menuOpen: "Menyuni ochish", menuClose: "Menyuni yopish", navLabel: "Asosiy navigatsiya", chooseLanguage: "Tilni tanlang",
   },
   ru: {
-    ...ownTexts("ru"),
     nav: { home: "Главная", projects: "Проекты", categories: "Категории", about: "О нас", contact: "Контакты" },
     heroEyebrow: "Мебель на заказ · Узбекистан",
     heroTitle: "Создаём мебель, которая вдохновляет.",
@@ -331,7 +323,7 @@ export const copy = {
     introLabel: "О мастерской", introTitle: "Хорошая мебель — часть повседневной жизни.",
     categoriesLabel: "Направления", categoriesTitle: "Решения для каждой комнаты",
     featuredLabel: "Выбор мастерской", featuredTitle: "Недавние проекты", allProjects: "Все проекты",
-    whyLabel: `Почему ${brand.name.ru}`, whyTitle: "Мастерство заметно в деталях.",
+    whyTitle: "Мастерство заметно в деталях.",
     reasons: [
       { title: "Премиальное качество", text: "Тщательная отделка и надёжные материалы." },
       { title: "Индивидуальный дизайн", text: "Проект с учётом размеров и вашего пространства." },
@@ -346,14 +338,13 @@ export const copy = {
     formHint: "Сообщение откроется в выбранном приложении; оно не отправляется автоматически.",
     formRequired: "Заполните все поля.",
     projectsTitle: "Проекты",
-    filterAll: "Все", projectCount: "проектов",
+    filterAll: "Все", noProjects: "Скоро здесь появятся наши работы.", projectCount: "проектов",
     details: "О проекте", category: "Направление",
     related: "Похожие направления", back: "Назад к проектам", backHome: "На главную", projectCta: "Обсудить похожий заказ",
     notFound: "Проект не найден", notFoundText: "Проекта нет или адрес изменился.",
     menuOpen: "Открыть меню", menuClose: "Закрыть меню", navLabel: "Основная навигация", chooseLanguage: "Выберите язык",
   },
   en: {
-    ...ownTexts("en"),
     nav: { home: "Home", projects: "Projects", categories: "Categories", about: "About us", contact: "Contact" },
     heroEyebrow: "Furniture made to order · Uzbekistan",
     heroTitle: "We make furniture that inspires your space.",
@@ -362,7 +353,7 @@ export const copy = {
     introLabel: "About the workshop", introTitle: "Good furniture is part of everyday life.",
     categoriesLabel: "What we make", categoriesTitle: "A solution for every room",
     featuredLabel: "Workshop picks", featuredTitle: "Recent projects", allProjects: "All projects",
-    whyLabel: `Why ${brand.name.en}`, whyTitle: "Craft shows in the details.",
+    whyTitle: "Craft shows in the details.",
     reasons: [
       { title: "Premium quality", text: "Careful finishing and reliable materials." },
       { title: "Custom design", text: "A project made for your measurements and space." },
@@ -377,14 +368,13 @@ export const copy = {
     formHint: "The message opens in the app you choose; nothing is sent automatically.",
     formRequired: "Please fill in all fields.",
     projectsTitle: "Projects",
-    filterAll: "All", projectCount: "projects",
+    filterAll: "All", noProjects: "Our projects will appear here soon.", projectCount: "projects",
     details: "About the project", category: "Category",
     related: "Similar projects", back: "Back to projects", backHome: "Back to home", projectCta: "Order something similar",
     notFound: "Project not found", notFoundText: "This project does not exist or its address has changed.",
     menuOpen: "Open menu", menuClose: "Close menu", navLabel: "Main navigation", chooseLanguage: "Choose language",
   },
   ar: {
-    ...ownTexts("ar"),
     nav: { home: "الرئيسية", projects: "المشاريع", categories: "الفئات", about: "من نحن", contact: "تواصل معنا" },
     heroEyebrow: "أثاث حسب الطلب · أوزبكستان",
     heroTitle: "نصنع أثاثاً يمنح مساحتك الإلهام.",
@@ -393,7 +383,7 @@ export const copy = {
     introLabel: "عن الورشة", introTitle: "الأثاث الجيد جزء من الحياة اليومية.",
     categoriesLabel: "مجالات عملنا", categoriesTitle: "حلّ لكل غرفة",
     featuredLabel: "مختارات الورشة", featuredTitle: "أحدث المشاريع", allProjects: "جميع المشاريع",
-    whyLabel: `لماذا ${brand.name.ar}`, whyTitle: "الإتقان يظهر في التفاصيل.",
+    whyTitle: "الإتقان يظهر في التفاصيل.",
     reasons: [
       { title: "جودة عالية", text: "تشطيب دقيق ومواد موثوقة." },
       { title: "تصميم خاص", text: "مشروع يناسب مقاساتك ومساحتك." },
@@ -408,7 +398,7 @@ export const copy = {
     formHint: "ستُفتح الرسالة في التطبيق الذي تختاره؛ لا يُرسل أي شيء تلقائياً.",
     formRequired: "يرجى ملء جميع الحقول.",
     projectsTitle: "المشاريع",
-    filterAll: "الكل", projectCount: "مشروع",
+    filterAll: "الكل", noProjects: "ستظهر أعمالنا هنا قريبًا.", projectCount: "مشروع",
     details: "عن المشروع", category: "الفئة",
     related: "مشاريع مشابهة", back: "العودة إلى المشاريع", backHome: "العودة إلى الرئيسية", projectCta: "اطلب شيئاً مشابهاً",
     notFound: "المشروع غير موجود", notFoundText: "هذا المشروع غير موجود أو تغيّر عنوانه.",
@@ -416,32 +406,26 @@ export const copy = {
   },
 } as const;
 
-/** Contacts from brand/brand.json; a NEXT_PUBLIC_* setting on the hosting, when present, wins. */
-export function getContactLinks() {
-  const phone = process.env.NEXT_PUBLIC_CONTACT_PHONE?.trim() || brand.contacts.phone;
-  const telegram = process.env.NEXT_PUBLIC_TELEGRAM_URL?.trim() || brand.contacts.telegram;
-  const whatsapp = process.env.NEXT_PUBLIC_WHATSAPP_URL?.trim() || brand.contacts.whatsapp;
+/** The interface wording together with the workshop's own texts. */
+export const siteCopy = (locale: Locale, b: Brand) => {
+  const t = brandTexts(locale, b);
+  return {
+    ...copy[locale],
+    introText: t.aboutIntro, steps: t.steps.map((s) => s.title), contactTitle: t.contactTitle, contactText: t.contactText,
+    projectsIntro: t.projectsIntro, footerLine: t.footerLine, footerLocation: t.location, metaTitle: t.siteTitle, metaDescription: t.siteDescription,
+  };
+};
+export type SiteCopy = ReturnType<typeof siteCopy>;
+
+export function getContactLinks({ phone, telegram, whatsapp }: Brand["contacts"]) {
   const telegramUser = telegramUserName(telegram);
   const telegramUrl = telegramUser ? `https://t.me/${telegramUser}` : "";
   return {
     phone: phone ? `tel:${phone.replace(/[^\d+]/g, "")}` : "",
     phoneLabel: phone,
     telegram: telegramUrl,
-    // Shown next to the link: the real user name from the address, e.g. "https://t.me/usta" -> "@usta".
+    // Shown next to the link: the real user name from the address, e.g. "https://t.me/name" -> "@name".
     telegramLabel: telegramUrl ? `@${telegramUrl.slice("https://t.me/".length)}` : "",
     whatsapp: /^https:\/\/wa\.me\/\d+$/.test(whatsapp) ? whatsapp : "",
   };
-}
-
-/**
- * The Telegram user name from whatever the owner typed in the setting: "https://t.me/name", "t.me/name",
- * "http://telegram.me/name/", "@name" or just "name". Returns "" for anything that is not a plain user name,
- * so a mistyped value hides the link instead of producing a broken one.
- */
-export function telegramUserName(value: string): string {
-  const name = value.trim()
-    .replace(/^(?:https?:\/\/)?(?:www\.)?(?:t|telegram)\.me\//i, "")
-    .replace(/^@/, "")
-    .replace(/\/+$/, "");
-  return /^[A-Za-z0-9_]{3,32}$/.test(name) ? name : "";
 }

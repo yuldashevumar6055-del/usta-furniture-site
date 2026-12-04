@@ -10,6 +10,7 @@
     "test:level1b": "vitest run --config vitest.workers.config.ts",
     "drill:restore": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/restore-drill.ts",
     "check:secrets": "node scripts/check-secrets.mjs",
+    "client:new": "node scripts/new-client.mjs",
     "brand:check": "node apps/web/scripts/brand.mjs",
     "web:dev": "npm --prefix apps/web run dev",
     "web:build": "npm --prefix apps/web run build",

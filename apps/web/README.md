@@ -17,6 +17,7 @@ descriptions were written from what each photo shows and should be checked by
 the owner.
 
 The workshop's name, facts, contacts, colours and own texts are in `brand/brand.json`, the icon in `brand/icon.svg`.
+What the owner saves in the admin panel ("Site settings") wins over them when `SITE_API_URL` is set.
 How to set the site up for another workshop: [`docs/NEW-CLIENT.md`](../../docs/NEW-CLIENT.md).
 
 Contacts can also be set at build/dev time; these settings win over `brand.json`:

@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 import { Cormorant_Garamond, JetBrains_Mono, Manrope } from "next/font/google";
 import { Experience, type HomeData, type HomePhoto, type HomeWork } from "@/components/home/experience";
-import { getContactLinks, isLocale, type Locale } from "@/lib/content";
+import { homeCopy } from "@/components/home/texts";
+import { getContactLinks, isLocale, siteCopy, type Locale } from "@/lib/content";
+import { getBrand } from "@/lib/site-brand";
 import { getSiteData, type SitePhoto, type SiteProject } from "@/lib/site-data";
 import "./home.css";
 
@@ -42,8 +44,10 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   const craft = rest.slice(0, 4).map(pic);
   const aboutPhoto = rest[4] ? pic(rest[4]) : rest[0] ? pic(rest[0]) : null;
 
-  const links = getContactLinks();
+  const brand = await getBrand();
+  const links = getContactLinks(brand.contacts);
   const data: HomeData = {
+    logo: brand.logo, night: brand.colors.home.night, texts: homeCopy(locale, brand), copy: siteCopy(locale, brand),
     works, aboutPhoto, craft,
     contacts: { phone: links.phone, phoneLabel: links.phoneLabel, telegram: links.telegram, telegramLabel: links.telegramLabel, whatsapp: links.whatsapp },
   };

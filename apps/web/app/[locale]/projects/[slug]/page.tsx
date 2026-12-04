@@ -8,6 +8,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { SiteImage } from "@/components/site-image";
 import { copy, isLocale, languageAlternates, LOCALES, type Locale } from "@/lib/content";
+import { getBrand } from "@/lib/site-brand";
 import { getSiteData, getSiteProject } from "@/lib/site-data";
 
 // Re-check the works from the admin panel every 60 s (Next.js needs a literal here; same value as REVALIDATE_SECONDS).
@@ -42,7 +43,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ locale
   const related = projects.filter((item) => item.category === project.category && item.slug !== project.slug).slice(0, 3);
   return (
     <>
-      <SiteHeader locale={locale} />
+      <SiteHeader locale={locale} logo={(await getBrand()).logo} />
       <main>
         <section className="project-detail page-width">
           <BackButton href={`/${locale}/projects`} label={t.back} />

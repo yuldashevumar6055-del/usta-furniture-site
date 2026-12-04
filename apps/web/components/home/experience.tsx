@@ -9,9 +9,8 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import "lenis/dist/lenis.css";
-import { brand } from "@/lib/brand";
-import { copy, dirOf, type Locale } from "@/lib/content";
-import { homeTexts } from "./texts";
+import { dirOf, type Locale, type SiteCopy } from "@/lib/content";
+import type { HomeCopy } from "./texts";
 import { LanguageSwitcher } from "../language-switcher";
 import { buildShowTimeline, createStage } from "./models";
 
@@ -20,16 +19,17 @@ const AssemblyScene = dynamic(() => import("./assembly-scene"), { ssr: false });
 export interface HomePhoto { src: string; srcSet?: string; alt: string; ratio: string }
 export interface HomeWork extends HomePhoto { title: string; kind: string; href: string }
 export interface HomeData {
+  logo: string;
+  /** Background of the 3D show (the palette's darkest colour). */
+  night: string;
+  texts: HomeCopy;
+  copy: SiteCopy;
   works: HomeWork[];
   /** The big picture in "about". */
   aboutPhoto: HomePhoto | null;
   craft: HomePhoto[];
   contacts: { phone: string; phoneLabel: string; telegram: string; telegramLabel: string; whatsapp: string };
 }
-
-// The giant name at the bottom of the page: sized for up to 4 letters, a longer name is scaled down to fit the width.
-const letters = [...brand.logo].map((ch) => (ch === " " ? "\u00a0" : ch));
-const wordmarkStyle = letters.length > 4 ? { ["--fit" as string]: 4 / letters.length } : undefined;
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -43,9 +43,10 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
   const stage = useMemo(createStage, []);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
-  const t = homeTexts[locale];
-  const c = copy[locale];
-  const { contacts } = data;
+  const { contacts, logo, texts: t, copy: c } = data;
+  // The giant name at the bottom of the page: sized for up to 4 letters, a longer name is scaled down to fit the width.
+  const letters = [...logo].map((ch) => (ch === " " ? "\u00a0" : ch));
+  const wordmarkStyle = letters.length > 4 ? { ["--fit" as string]: 4 / letters.length } : undefined;
 
   // If WebGL never starts, do not leave the visitor behind the loader.
   useEffect(() => { const id = window.setTimeout(() => setReady(true), 7000); return () => window.clearTimeout(id); }, []);
@@ -186,18 +187,14 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
 
   const projectsHref = `/${locale}/projects`;
   const navItems: [string, string][] = [["#about", t.nav.about], ["#craft", t.nav.craft], ["#contact", c.nav.contact]];
-  const stats = [
-    { n: t.stats.since, text: t.stats.sinceText },
-    { n: t.stats.projects, text: t.stats.projectsText },
-  ];
 
   return (
     <div className={`px${ready ? " is-ready" : ""}`} ref={root}>
-      <div className="px-loader" aria-hidden="true"><span>{brand.logo}</span><i /></div>
+      <div className="px-loader" aria-hidden="true"><span>{logo}</span><i /></div>
       <div className="px-progress" aria-hidden="true" />
 
       <header className="px-header">
-        <a className="px-logo" href="#top" aria-label={c.nav.home}>{brand.logo}</a>
+        <a className="px-logo" href="#top" aria-label={c.nav.home}>{logo}</a>
         <nav className="px-nav" aria-label={t.menu}>{navItems.map(([href, label]) => <a key={href} href={href}>{label}</a>)}</nav>
         <div className="px-header-right">
           <LanguageSwitcher locale={locale} className="px-langs" />
@@ -209,7 +206,7 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
         {/* 1. Self-playing furniture show, one screen high */}
         <section className="px-hero" id="top" aria-label={t.heroLine1 + " " + t.heroLine2}>
           <div className="px-stage">
-            <div className="px-canvas"><AssemblyScene stage={stage} unit={t.mm} rtl={dirOf(locale) === "rtl"} onReady={() => setReady(true)} /></div>
+            <div className="px-canvas"><AssemblyScene night={data.night} stage={stage} unit={t.mm} rtl={dirOf(locale) === "rtl"} onReady={() => setReady(true)} /></div>
             <div className="px-vignette" aria-hidden="true" />
 
             <div className="px-intro">
@@ -251,7 +248,7 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
               <div className="px-about-side">
                 <p className="px-rise">{t.aboutSide}</p>
                 <dl className="px-stats">
-                  {stats.map((s) => <div className="px-rise" key={s.text}><dt>{s.n}</dt><dd>{s.text}</dd></div>)}
+                  {t.stats.map((s) => <div className="px-rise" key={s.text}><dt>{s.n}</dt><dd>{s.text}</dd></div>)}
                 </dl>
                 <ul className="px-reasons">{t.reasons.map((r) => <li className="px-rise" key={r}>{r}</li>)}</ul>
               </div>
@@ -259,40 +256,44 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
           </div>
         </section>
 
-        {/* 3. Featured works */}
-        <section className="px-works" id="works" aria-label={t.worksLabel}>
-          <div className="px-wrap">
-            <div className="px-head">
-              <p className="px-label px-mono"><span>02</span>{t.worksLabel}</p>
-              <h2>{t.worksTitle} <em>{t.worksTitleEm}</em></h2>
+        {/* 3. Featured works. A new workshop has none yet: the section appears with the first published work. */}
+        {data.works.length > 0 && (
+          <section className="px-works" id="works" aria-label={t.worksLabel}>
+            <div className="px-wrap">
+              <div className="px-head">
+                <p className="px-label px-mono"><span>02</span>{t.worksLabel}</p>
+                <h2>{t.worksTitle} <em>{t.worksTitleEm}</em></h2>
+              </div>
+              <div className="px-works-grid">
+                {data.works.map((w, i) => (
+                  <article className="px-work" key={w.href}>
+                    <Link href={w.href}>
+                      <div className="px-work-frame" style={{ ["--ar" as string]: w.ratio }}><Photo photo={w} sizes="(max-width: 860px) 100vw, 60vw" /></div>
+                      <div className="px-work-cap">
+                        <span className="px-mono">{pad(i + 1)}</span>
+                        <h3>{w.title}</h3>
+                        <span className="px-mono">{w.kind}</span>
+                      </div>
+                    </Link>
+                  </article>
+                ))}
+              </div>
+              <Link className="px-btn px-btn-dark px-works-all" href={projectsHref}>{c.allProjects}</Link>
             </div>
-            <div className="px-works-grid">
-              {data.works.map((w, i) => (
-                <article className="px-work" key={w.href}>
-                  <Link href={w.href}>
-                    <div className="px-work-frame" style={{ ["--ar" as string]: w.ratio }}><Photo photo={w} sizes="(max-width: 860px) 100vw, 60vw" /></div>
-                    <div className="px-work-cap">
-                      <span className="px-mono">{pad(i + 1)}</span>
-                      <h3>{w.title}</h3>
-                      <span className="px-mono">{w.kind}</span>
-                    </div>
-                  </Link>
-                </article>
-              ))}
-            </div>
-            <Link className="px-btn px-btn-dark px-works-all" href={projectsHref}>{c.allProjects}</Link>
-          </div>
-        </section>
+          </section>
+        )}
 
         {/* 4. Craft */}
         <section className="px-craft" id="craft" aria-label={t.craftLabel}>
           <div className="px-wrap px-craft-grid">
             <div className="px-craft-side">
-              <p className="px-label px-mono"><span>03</span>{t.craftLabel}</p>
+              <p className="px-label px-mono"><span>{data.works.length ? "03" : "02"}</span>{t.craftLabel}</p>
               <h2>{t.craftTitle} <em>{t.craftTitleEm}</em></h2>
-              <div className="px-craft-shots" aria-hidden="true">
-                {data.craft.map((p, i) => <img className={`px-craft-shot${i === 0 ? " is-on" : ""}`} key={p.src} loading="lazy" src={p.src} srcSet={p.srcSet} sizes="420px" alt="" />)}
-              </div>
+              {data.craft.length > 0 && (
+                <div className="px-craft-shots" aria-hidden="true">
+                  {data.craft.map((p, i) => <img className={`px-craft-shot${i === 0 ? " is-on" : ""}`} key={p.src} loading="lazy" src={p.src} srcSet={p.srcSet} sizes="420px" alt="" />)}
+                </div>
+              )}
             </div>
             <ol className="px-craft-steps">
               <li className="px-steps-line" aria-hidden="true"><i /></li>
@@ -311,7 +312,7 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
         {/* 5. Contact */}
         <section className="px-contact" id="contact" aria-label={t.contactLabel}>
           <div className="px-wrap">
-            <p className="px-label px-mono"><span>04</span>{t.contactLabel}</p>
+            <p className="px-label px-mono"><span>{data.works.length ? "04" : "03"}</span>{t.contactLabel}</p>
             <div className="px-contact-grid">
               <div>
                 <h2>{c.contactTitle}</h2>
@@ -339,7 +340,7 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
               </form>
             </div>
             <div className="px-wordmark" aria-hidden="true" style={wordmarkStyle}>{letters.map((letter, i) => <span key={i}>{letter}</span>)}</div>
-            <div className="px-foot px-mono"><span>© {new Date().getFullYear()} {brand.logo}</span><span>{c.footerLocation}</span><a href="#top">{t.top}</a></div>
+            <div className="px-foot px-mono"><span>© {new Date().getFullYear()} {logo}</span><span>{c.footerLocation}</span><a href="#top">{t.top}</a></div>
           </div>
         </section>
       </main>

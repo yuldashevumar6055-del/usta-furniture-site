@@ -1,13 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ADMIN_API_URL, ApiError, api, captureDevToken, hasDevToken, thumbUrl } from "@/lib/admin/api";
 import type { Category, ListedProject, ProjectList } from "@/lib/admin/api";
 import { brand } from "@/lib/brand";
 import { adminTexts, type AdminLang } from "@/lib/admin/texts";
+import { settingsTexts } from "@/lib/admin/settings-texts";
+import type { SiteSettings } from "@/lib/site-settings";
 import { ProjectEditor } from "./project-editor";
+import { SiteSettingsView } from "./site-settings";
 
-type View = { name: "list" } | { name: "trash" } | { name: "edit"; id: string | null };
+type View = { name: "list" } | { name: "trash" } | { name: "settings" } | { name: "edit"; id: string | null };
 type Auth = "checking" | "in" | "out" | "down" | "unconfigured";
 
 const LANG_KEY = "usta_admin_lang";
@@ -18,11 +21,13 @@ function viewFromUrl(): View {
   const id = q.get("p");
   if (id && /^[\w-]{1,64}$/.test(id)) return { name: "edit", id };
   if (q.get("trash")) return { name: "trash" };
+  if (q.get("settings")) return { name: "settings" };
   return { name: "list" };
 }
 function urlFor(view: View): string {
   if (view.name === "edit") return view.id ? `/admin?p=${encodeURIComponent(view.id)}` : "/admin?new=1";
   if (view.name === "trash") return "/admin?trash=1";
+  if (view.name === "settings") return "/admin?settings=1";
   return "/admin";
 }
 
@@ -32,25 +37,38 @@ export function AdminApp() {
   const [loginMode, setLoginMode] = useState<string>("access");
   const [view, setView] = useState<View>({ name: "list" });
   const [categories, setCategories] = useState<Category[]>([]);
+  const [logo, setLogo] = useState(brand.logo);
   const t = adminTexts[lang];
+  // "Site settings" has typed but not saved changes: ask before anything that would throw them away.
+  const unsaved = useRef(false);
+  const onUnsaved = useCallback((value: boolean) => { unsaved.current = value; }, []);
+  const mayLeave = () => !unsaved.current || window.confirm(settingsTexts[lang].unsaved);
+  const mayLeaveRef = useRef(mayLeave);
+  mayLeaveRef.current = mayLeave;
 
   // Language and screen come from the browser; the phone's back button moves between screens.
   useEffect(() => {
     try { const saved = localStorage.getItem(LANG_KEY); if (saved === "uz" || saved === "ru") setLang(saved); } catch { /* default uz */ }
     captureDevToken();
     setView(viewFromUrl());
-    const onPop = () => setView(viewFromUrl());
+    const onPop = () => {
+      if (mayLeaveRef.current()) setView(viewFromUrl());
+      else history.pushState(null, "", urlFor({ name: "settings" }));
+    };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
   const checkAuth = useCallback(async () => {
     if (!ADMIN_API_URL) { setAuth("unconfigured"); return; }
+    if (unsaved.current) return; // only the language was switched: "checking" would close the form and lose the text
     setAuth("checking");
     try {
       await api(lang, "GET", "/api/admin/me");
       setCategories((await api<{ categories: Category[] }>(lang, "GET", "/api/public/categories")).categories);
       setAuth("in");
+      // The name at the top of the panel; without it the standard one stays.
+      api<{ settings: SiteSettings }>(lang, "GET", "/api/admin/site").then((r) => setLogo(r.settings.logo ?? brand.logo)).catch(() => undefined);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) { setLoginMode(e.login ?? "access"); setAuth("out"); }
       else setAuth("down");
@@ -59,6 +77,7 @@ export function AdminApp() {
   useEffect(() => { void checkAuth(); }, [checkAuth]);
 
   const go = (next: View) => {
+    if (!mayLeave()) return;
     history.pushState(null, "", urlFor(next));
     setView(next);
     window.scrollTo(0, 0);
@@ -72,10 +91,10 @@ export function AdminApp() {
   return (
     <div className="adm" lang={lang}>
       <header className="adm-top">
-        <button type="button" className="adm-brand" onClick={() => go({ name: "list" })}>{brand.logo}</button>
+        <button type="button" className="adm-brand" onClick={() => go({ name: "list" })}>{logo}</button>
         <div className="adm-top-actions">
           {auth === "in" && loginMode === "password" && (
-            <button type="button" className="adm-lang" onClick={() => void api(lang, "POST", "/api/admin/logout").finally(() => setAuth("out"))}>{t.logout}</button>
+            <button type="button" className="adm-lang" onClick={() => { if (mayLeave()) void api(lang, "POST", "/api/admin/logout").finally(() => setAuth("out")); }}>{t.logout}</button>
           )}
           <button type="button" className="adm-lang" onClick={switchLang}>{t.langSwitch}</button>
         </div>
@@ -87,7 +106,8 @@ export function AdminApp() {
           <div className="adm-note"><p>{t.serverDown}</p><button type="button" className="adm-btn" onClick={() => void checkAuth()}>{t.retry}</button></div>
         )}
         {auth === "out" && (loginMode === "password" ? <PasswordLogin lang={lang} onDone={() => void checkAuth()} /> : <Login lang={lang} />)}
-        {auth === "in" && view.name === "list" && <ProjectListView lang={lang} onOpen={(id) => go({ name: "edit", id })} onNew={() => go({ name: "edit", id: null })} onTrash={() => go({ name: "trash" })} />}
+        {auth === "in" && view.name === "list" && <ProjectListView lang={lang} onOpen={(id) => go({ name: "edit", id })} onNew={() => go({ name: "edit", id: null })} onTrash={() => go({ name: "trash" })} onSettings={() => go({ name: "settings" })} />}
+        {auth === "in" && view.name === "settings" && <SiteSettingsView lang={lang} onBack={() => go({ name: "list" })} onUnsaved={onUnsaved} onSaved={(s) => setLogo(s.logo ?? brand.logo)} />}
         {auth === "in" && view.name === "trash" && <TrashView lang={lang} onBack={() => go({ name: "list" })} />}
         {auth === "in" && view.name === "edit" && (
           <ProjectEditor
@@ -168,7 +188,7 @@ function statusOf(p: ListedProject, t: (typeof adminTexts)[AdminLang]) {
   return { text: t.notOnSite, cls: "is-off" };
 }
 
-function ProjectListView({ lang, onOpen, onNew, onTrash }: { lang: AdminLang; onOpen: (id: string) => void; onNew: () => void; onTrash: () => void }) {
+function ProjectListView({ lang, onOpen, onNew, onTrash, onSettings }: { lang: AdminLang; onOpen: (id: string) => void; onNew: () => void; onTrash: () => void; onSettings: () => void }) {
   const t = adminTexts[lang];
   const [data, setData] = useState<ProjectList | null>(null);
   const [error, setError] = useState("");
@@ -180,6 +200,7 @@ function ProjectListView({ lang, onOpen, onNew, onTrash }: { lang: AdminLang; on
   return (
     <section>
       <button type="button" className="adm-btn adm-btn-primary adm-btn-wide" onClick={onNew}>{t.addWork}</button>
+      <button type="button" className="adm-btn adm-btn-wide adm-open-settings" onClick={onSettings}>{settingsTexts[lang].open}</button>
       <h1 className="adm-h1">{t.myWorks}</h1>
       {error && <p className="adm-error" role="alert">{error}</p>}
       {!data && !error && <p className="adm-muted">{t.loading}</p>}

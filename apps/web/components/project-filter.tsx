@@ -9,6 +9,7 @@ export function ProjectFilter({ locale, projects, categories, initialCategory = 
   const [active, setActive] = useState<string>(initialCategory);
   const t = copy[locale];
   const visible = useMemo(() => active === "all" ? projects : projects.filter((project) => project.category === active), [active, projects]);
+  if (!projects.length) return <p className="catalog-lead">{t.noProjects}</p>;
   return (
     <>
       <div className="filter-bar" role="group" aria-label={t.filterAll}>

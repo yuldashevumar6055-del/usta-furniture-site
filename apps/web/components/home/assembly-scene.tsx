@@ -8,11 +8,9 @@ import { Environment, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { brand } from "@/lib/brand";
 import { applyWoodUV, createWoodMaps } from "./wood";
 import { ALL_PARTS, MODELS, ROOM, type MatKey, type ModelDef, type PartDef, type Stage } from "./models";
 
-const DARK = new THREE.Color(brand.colors.home.night);
 
 type Materials = Record<MatKey, THREE.MeshStandardMaterial> & { walnut: THREE.MeshPhysicalMaterial };
 
@@ -170,7 +168,7 @@ const ROOM_CX = (ROOM.left + ROOM.right) / 2, ROOM_CZ = (ROOM.back + ROOM.front)
 const WIN = { x: -0.55, y: 1.65, w: 1.0, h: 1.2 };
 const projected = new THREE.Vector3();
 
-function Showroom({ stage, onReady, labels, rtl }: { stage: Stage; onReady?: () => void; labels: Labels; rtl: boolean }) {
+function Showroom({ stage, night, onReady, labels, rtl }: { stage: Stage; night: string; onReady?: () => void; labels: Labels; rtl: boolean }) {
   const { scene, camera, size } = useThree();
   const built = useMemo(() => {
     const materials = createMaterials();
@@ -192,7 +190,7 @@ function Showroom({ stage, onReady, labels, rtl }: { stage: Stage; onReady?: () 
   const cam = useRef({ th: 0, ph: 0.3, r: 14, tx: 0, ty: 1.2, tz: 0 });
   const pointer = useRef({ x: 0, y: 0, sx: 0, sy: 0 });
   const ready = useRef(false);
-  const fog = useMemo(() => new THREE.Fog(DARK.clone(), 8, 20), []);
+  const fog = useMemo(() => new THREE.Fog(night, 8, 20), [night]);
 
   useEffect(() => {
     scene.fog = fog;
@@ -364,7 +362,7 @@ function Showroom({ stage, onReady, labels, rtl }: { stage: Stage; onReady?: () 
 }
 
 /** rtl: the page text is on the right (Arabic), so the room is moved to the left instead of the right. */
-export default function AssemblyScene({ stage, unit, rtl = false, onReady }: { stage: Stage; unit: string; rtl?: boolean; onReady?: () => void }) {
+export default function AssemblyScene({ stage, night, unit, rtl = false, onReady }: { stage: Stage; night: string; unit: string; rtl?: boolean; onReady?: () => void }) {
   const w = useRef<HTMLSpanElement>(null), h = useRef<HTMLSpanElement>(null);
   const labels = useMemo(() => ({ w, h, unit }), [unit]);
   // Draw only while the scene is on screen: once the visitor scrolls past the hero, the GPU rests and the rest of the
@@ -389,7 +387,7 @@ export default function AssemblyScene({ stage, unit, rtl = false, onReady }: { s
       style={{ pointerEvents: "none" }}
       fallback={<div className="px-nogl" />}
     >
-      <Showroom stage={stage} onReady={onReady} labels={labels} rtl={rtl} />
+      <Showroom stage={stage} night={night} onReady={onReady} labels={labels} rtl={rtl} />
     </Canvas>
     <span ref={w} className="px-dim" />
     <span ref={h} className="px-dim" />
