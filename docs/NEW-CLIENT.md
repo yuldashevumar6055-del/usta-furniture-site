@@ -11,7 +11,15 @@
 
 ## Шаги
 
-1. Скопируйте проект в новую папку (для каждого клиента — свой репозиторий).
+1. Сделайте копию через git, в соседнюю папку (для каждого клиента — своя папка и свой репозиторий):
+   ```powershell
+   git clone furniture-site artmebel-site
+   cd artmebel-site
+   git remote remove origin
+   npm install
+   npm --prefix apps/web install
+   ```
+   **Не копируйте папку проводником.** Вместе с ней попадут `apps/web/.env.local` (контакты USTA, они главнее `brand.json`) и `.cloudflare` (настройки базы USTA). В git этих файлов нет.
 2. Заполните `apps/web/brand/brand.json` и замените `apps/web/brand/icon.svg`.
 3. Проверьте файл: `npm run brand:check`. Если что-то пропущено, команда назовёт поле. Эта же проверка запускается перед каждой сборкой.
 4. Посмотрите сайт у себя: `npm run web:dev`, затем откройте `http://localhost:3000`.
