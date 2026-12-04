@@ -1,5 +1,5 @@
 // Writes the two real Cloudflare configurations into .cloudflare/ (ignored by git, so no real id ever reaches the repository).
-//   usta-admin : admin panel + admin API, the whole address is closed by Cloudflare Access; runs the scheduled jobs.
+//   usta-admin : admin panel + admin API behind one shared password (AUTH_MODE=password); runs the scheduled jobs.
 //   usta-api   : public reads for the website (projects, categories, photos); admin API switched off (PUBLIC_ONLY=1).
 // Both use the same D1 database and R2 buckets. Login settings (ACCESS_TEAM_DOMAIN, ACCESS_AUD, ADMIN_EMAILS) are
 // Worker secrets set with `wrangler secret put`, not stored in any file.
@@ -37,7 +37,8 @@ const common = {
 const admin = {
   name: "usta-admin",
   ...common,
-  vars: { ENVIRONMENT: "production", AUTH_MODE: "access" },
+  // Login with one shared password (secret ADMIN_PASSWORD_HASH, set with `npm run admin:password`).
+  vars: { ENVIRONMENT: "production", AUTH_MODE: "password" },
   // /admin/ is the panel built by scripts/build-admin.mjs; everything else goes to the API code.
   assets: { directory: "./admin-assets", html_handling: "auto-trailing-slash", not_found_handling: "none" },
   triggers: { crons: ["*/5 * * * *"] },

@@ -78,3 +78,8 @@
   .adm-photos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .adm-cats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+.adm-top-actions { display: flex; gap: 8px; }
+.adm-password { display: grid; gap: 14px; margin-top: 16px; text-align: left; }
+.adm-password > label:first-of-type { display: grid; gap: 6px; color: var(--muted); font-size: 15px; }
+.adm-password input[type="password"], .adm-password input[type="text"] { width: 100%; min-height: 52px; padding: 12px; border: 1px solid #c9c0b2; border-radius: 10px; color: var(--ink); background: var(--white); font-size: 17px; }
+.adm-password input:focus { border-color: var(--ink); outline: 2px solid rgba(41,39,32,.15); }

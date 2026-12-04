@@ -27,6 +27,8 @@ function devToken(): string | null {
 export const hasDevToken = () => devToken() !== null;
 
 export class ApiError extends Error {
+  /** On 401: which login the server expects ("password" or "access"). */
+  login?: string;
   constructor(public status: number, public code: string, message: string, public reasons: string[] = []) { super(message); }
 }
 
@@ -42,14 +44,19 @@ export async function api<T = unknown>(lang: AdminLang, method: string, path: st
   else if (body !== undefined) { payload = JSON.stringify(body); headers["content-type"] = "application/json"; }
   let res: Response;
   try {
-    res = await fetch(ADMIN_API_URL + path, { method, headers, body: payload, credentials: isAdmin ? "include" : "omit", cache: "no-store" });
+    // Same address as the page (panel served by the admin Worker): the whole address is behind Cloudflare Access, so even
+    // public reads need the login cookie, otherwise Access answers with a redirect to its login page.
+    const sameOrigin = typeof window !== "undefined" && ADMIN_API_URL === window.location.origin;
+    res = await fetch(ADMIN_API_URL + path, { method, headers, body: payload, credentials: isAdmin || sameOrigin ? "include" : "omit", cache: "no-store" });
   } catch {
     throw new ApiError(0, "network", "");
   }
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {
     const reasons = Array.isArray(data.reasons) ? (data.reasons as { message?: string }[]).map((r) => r.message ?? "").filter(Boolean) : [];
-    throw new ApiError(res.status, String(data.error ?? "error"), String(data.message ?? ""), reasons);
+    const error = new ApiError(res.status, String(data.error ?? "error"), String(data.message ?? ""), reasons);
+    if (typeof data.login === "string") error.login = data.login;
+    throw error;
   }
   return data as T;
 }

@@ -1,3 +1,5 @@
+import { isValidPasswordHash, sessionFromCookie, verifySession } from "./password.ts";
+
 export class AuthError extends Error {
   code: string;
   constructor(code: string) { super(code); this.name = "AuthError"; this.code = code; }
@@ -51,18 +53,21 @@ export async function verifyAccessJwt(token: string, cfg: AccessConfig, nowSec: 
   return { email };
 }
 
-export interface AuthEnv { ENVIRONMENT?: string; AUTH_MODE?: string; ACCESS_TEAM_DOMAIN?: string; ACCESS_AUD?: string; ADMIN_EMAILS?: string; DEV_ADMIN_TOKEN?: string; DEV_ADMIN_EMAIL?: string }
+export interface AuthEnv { ENVIRONMENT?: string; AUTH_MODE?: string; ACCESS_TEAM_DOMAIN?: string; ACCESS_AUD?: string; ADMIN_EMAILS?: string; DEV_ADMIN_TOKEN?: string; DEV_ADMIN_EMAIL?: string; ADMIN_PASSWORD_HASH?: string }
+
+/** The name recorded in the audit log for actions made with the shared password. */
+export const PASSWORD_ACTOR = "admin";
 
 /** Called before authenticating requests. Only explicitly supported environment/mode pairs are accepted. */
 export function assertSafeConfig(env: AuthEnv): void {
   if (env.ENVIRONMENT !== "development" && env.ENVIRONMENT !== "production") {
     throw new Error("config: ENVIRONMENT must be 'development' or 'production'");
   }
-  if (env.AUTH_MODE !== "access" && env.AUTH_MODE !== "dev") {
-    throw new Error("config: AUTH_MODE must be 'access' or 'dev'");
+  if (env.AUTH_MODE !== "access" && env.AUTH_MODE !== "dev" && env.AUTH_MODE !== "password") {
+    throw new Error("config: AUTH_MODE must be 'access', 'password' or 'dev'");
   }
-  if (env.ENVIRONMENT === "production" && env.AUTH_MODE !== "access") {
-    throw new Error("config: production requires Access authentication");
+  if (env.ENVIRONMENT === "production" && env.AUTH_MODE === "dev") {
+    throw new Error("config: production requires Access or password authentication");
   }
   if (env.AUTH_MODE === "dev") {
     if (env.ENVIRONMENT !== "development") throw new Error("config: dev authentication is only allowed in development");
@@ -70,7 +75,11 @@ export function assertSafeConfig(env: AuthEnv): void {
     normalizedDevEmail(env.DEV_ADMIN_EMAIL);
     return;
   }
-  if (env.DEV_ADMIN_TOKEN !== undefined) throw new Error("config: DEV_ADMIN_TOKEN must not be set in Access mode");
+  if (env.DEV_ADMIN_TOKEN !== undefined) throw new Error(`config: DEV_ADMIN_TOKEN must not be set in ${env.AUTH_MODE === "password" ? "password" : "Access"} mode`);
+  if (env.AUTH_MODE === "password") {
+    if (!isValidPasswordHash(env.ADMIN_PASSWORD_HASH)) throw new Error("config: ADMIN_PASSWORD_HASH is missing or malformed (run npm run admin:password)");
+    return;
+  }
   if (!nonEmpty(env.ACCESS_TEAM_DOMAIN) || env.ACCESS_TEAM_DOMAIN !== env.ACCESS_TEAM_DOMAIN.trim() || !HOSTNAME.test(env.ACCESS_TEAM_DOMAIN)) {
     throw new Error("config: ACCESS_TEAM_DOMAIN must be a hostname");
   }
@@ -90,6 +99,12 @@ export async function authenticate(req: { headers: { get(n: string): string | nu
     const t = req.headers.get("x-dev-token"); if (!t) throw new AuthError("missing_token");
     if (!safeEqual(t, env.DEV_ADMIN_TOKEN!)) throw new AuthError("bad_token");
     return { email: normalizedDevEmail(env.DEV_ADMIN_EMAIL) };
+  }
+  if (env.AUTH_MODE === "password") {
+    const session = sessionFromCookie(req.headers.get("cookie"));
+    if (!session) throw new AuthError("missing_token");
+    if (!(await verifySession(session, env.ADMIN_PASSWORD_HASH!, deps.nowSec))) throw new AuthError("bad_token");
+    return { email: PASSWORD_ACTOR };
   }
   const token = req.headers.get("cf-access-jwt-assertion"); if (!token) throw new AuthError("missing_token"); // x-dev-token is ignored in access mode
   return verifyAccessJwt(token, {

@@ -2,7 +2,7 @@
 // Page and API then share one address (…workers.dev), so the Cloudflare Access login cookie is first-party and
 // also works in Safari on iPhone. Output: .cloudflare/admin-assets/admin/{index.html, admin.js, admin.css}
 import { build } from "esbuild";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -47,6 +47,7 @@ writeFileSync(join(out, "index.html"), `<!doctype html>
 <meta name="theme-color" content="#292720">
 <meta name="robots" content="noindex, nofollow">
 <title>USTA — boshqaruv</title>
+<link rel="icon" href="/admin/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/admin/admin.css">
 </head>
 <body>
@@ -55,6 +56,7 @@ writeFileSync(join(out, "index.html"), `<!doctype html>
 </body>
 </html>
 `);
+copyFileSync(join(web, "app/icon.svg"), join(out, "icon.svg"));
 // The bare address of the admin Worker opens the panel.
 writeFileSync(join(outRoot, "index.html"), '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=/admin/"><a href="/admin/">/admin/</a>\n');
 console.log("Admin panel built:", out);

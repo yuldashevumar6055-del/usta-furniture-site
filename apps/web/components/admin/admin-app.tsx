@@ -28,6 +28,7 @@ function urlFor(view: View): string {
 export function AdminApp() {
   const [lang, setLang] = useState<AdminLang>("uz");
   const [auth, setAuth] = useState<Auth>("checking");
+  const [loginMode, setLoginMode] = useState<string>("access");
   const [view, setView] = useState<View>({ name: "list" });
   const [categories, setCategories] = useState<Category[]>([]);
   const t = adminTexts[lang];
@@ -50,7 +51,8 @@ export function AdminApp() {
       setCategories((await api<{ categories: Category[] }>(lang, "GET", "/api/public/categories")).categories);
       setAuth("in");
     } catch (e) {
-      setAuth(e instanceof ApiError && e.status === 401 ? "out" : "down");
+      if (e instanceof ApiError && e.status === 401) { setLoginMode(e.login ?? "access"); setAuth("out"); }
+      else setAuth("down");
     }
   }, [lang]);
   useEffect(() => { void checkAuth(); }, [checkAuth]);
@@ -70,7 +72,12 @@ export function AdminApp() {
     <div className="adm" lang={lang}>
       <header className="adm-top">
         <button type="button" className="adm-brand" onClick={() => go({ name: "list" })}>USTA</button>
-        <button type="button" className="adm-lang" onClick={switchLang}>{t.langSwitch}</button>
+        <div className="adm-top-actions">
+          {auth === "in" && loginMode === "password" && (
+            <button type="button" className="adm-lang" onClick={() => void api(lang, "POST", "/api/admin/logout").finally(() => setAuth("out"))}>{t.logout}</button>
+          )}
+          <button type="button" className="adm-lang" onClick={switchLang}>{t.langSwitch}</button>
+        </div>
       </header>
       <main className="adm-main">
         {auth === "checking" && <p className="adm-muted">{t.loading}</p>}
@@ -78,7 +85,7 @@ export function AdminApp() {
         {auth === "down" && (
           <div className="adm-note"><p>{t.serverDown}</p><button type="button" className="adm-btn" onClick={() => void checkAuth()}>{t.retry}</button></div>
         )}
-        {auth === "out" && <Login lang={lang} />}
+        {auth === "out" && (loginMode === "password" ? <PasswordLogin lang={lang} onDone={() => void checkAuth()} /> : <Login lang={lang} />)}
         {auth === "in" && view.name === "list" && <ProjectListView lang={lang} onOpen={(id) => go({ name: "edit", id })} onNew={() => go({ name: "edit", id: null })} onTrash={() => go({ name: "trash" })} />}
         {auth === "in" && view.name === "trash" && <TrashView lang={lang} onBack={() => go({ name: "list" })} />}
         {auth === "in" && view.name === "edit" && (
@@ -111,6 +118,45 @@ function Login({ lang }: { lang: AdminLang }) {
           <a className="adm-btn adm-btn-primary" href={`${ADMIN_API_URL}/api/admin/login?to=${encodeURIComponent(window.location.href)}`}>{t.loginButton}</a>
         </>
       )}
+    </section>
+  );
+}
+
+/** Shared admin password: the server sets a 30-day login cookie on success. */
+function PasswordLogin({ lang, onDone }: { lang: AdminLang; onDone: () => void }) {
+  const t = adminTexts[lang];
+  const [password, setPassword] = useState("");
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!password || busy) return;
+    setBusy(true); setError("");
+    try {
+      await api(lang, "POST", "/api/admin/login", { password });
+      setPassword("");
+      onDone();
+    } catch (err) {
+      setError(err instanceof ApiError && err.message ? err.message : t.serverDown);
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="adm-card adm-login">
+      <h1>{t.loginTitle}</h1>
+      <p>{t.passwordText}</p>
+      <form className="adm-password" onSubmit={(e) => void submit(e)}>
+        {/* A username field (hidden) lets the phone's password manager save and fill the password. */}
+        <input type="text" name="username" autoComplete="username" value="usta-admin" readOnly hidden />
+        <label>{t.passwordLabel}
+          <input type={show ? "text" : "password"} name="password" autoComplete="current-password" value={password}
+            onChange={(e) => setPassword(e.target.value)} maxLength={256} required autoFocus disabled={busy} />
+        </label>
+        <label className="adm-check"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> {t.showPassword}</label>
+        {error && <p className="adm-error" role="alert">{error}</p>}
+        <button type="submit" className="adm-btn adm-btn-primary adm-btn-wide" disabled={busy || !password}>{busy ? t.loggingIn : t.loginButton}</button>
+      </form>
     </section>
   );
 }

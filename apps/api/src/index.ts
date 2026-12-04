@@ -1,6 +1,7 @@
 import type { Actor, Clock, Db, MultipartStore, ObjectStore } from "./ports.ts";
 import { systemClock } from "./ports.ts";
-import { AuthError, authenticate } from "./auth/access.ts";
+import { AuthError, PASSWORD_ACTOR, assertSafeConfig, authenticate } from "./auth/access.ts";
+import { clearedSessionCookie, createSession, sessionCookie, verifyPassword } from "./auth/password.ts";
 import type { AuthEnv, Jwk } from "./auth/access.ts";
 import { createProject, deleteProject, listPublic, publishProject, restoreProject, unpublishProject, updateProject, purgeExpiredTrash } from "./projects/service.ts";
 import { deleteImage, getImage, registerImage, reorderImages, setCover, uploadOriginalSingle, uploadVariant } from "./uploads/images.ts";
@@ -12,7 +13,7 @@ import { enqueueScheduledAudits, requestVerification } from "./integrity/verifie
 import type { VerificationDispatcher } from "./integrity/verifier.ts";
 import { createInquiry, findInquiryByRequestId, processOutbox, validateInquiry } from "./telegram/notify.ts";
 import type { TelegramConfig } from "./telegram/notify.ts";
-import { consumeInquiryRateLimit, INQUIRY_RATE_WINDOW_MS } from "./telegram/rate-limit.ts";
+import { consumeInquiryRateLimit, consumeRateLimit, INQUIRY_RATE_WINDOW_MS } from "./telegram/rate-limit.ts";
 import { listAudit } from "./audit.ts";
 import { messageForCode } from "../../../packages/shared/src/admin-messages.ts";
 import { d1Db } from "./adapters/d1.ts";
@@ -35,7 +36,7 @@ export interface Deps {
   /** Backup bucket for the weekly database export. Optional: without it the weekly export is skipped. */
   backup?: ObjectStore;
 }
-const STATUS: Record<string, number> = { not_found: 404, no_session: 404, already_queued: 409, already_stored: 409, publish_blocked: 409, slug_taken: 409, in_trash: 409, already_done: 409, origin_denied: 403 };
+const STATUS: Record<string, number> = { bad_password: 401, not_found: 404, no_session: 404, already_queued: 409, already_stored: 409, publish_blocked: 409, slug_taken: 409, in_trash: 409, already_done: 409, origin_denied: 403 };
 const ADMIN_STATUSES: AdminStatus[] = ["all", "draft", "published", "trash"];
 const MEDIA_KEY = /^public\/img\/[a-f0-9]{64}-\d{1,4}\.(webp|jpg)$/;
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -44,6 +45,9 @@ const INQUIRY_JSON_LIMIT = 16 * 1024;
 const ADMIN_JSON_LIMIT = 256 * 1024;
 const SMALL_JSON_LIMIT = 4 * 1024;
 const MAX_TRANSLATIONS = 10;
+/** Password login attempts per 10-minute window: from one address, and from all addresses together. */
+const LOGIN_MAX_PER_IP = 5;
+const LOGIN_MAX_TOTAL = 50;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -236,9 +240,37 @@ export function createApp(d: Deps) {
         // from an allowed origin. Browsers always send Origin on POST/PUT/PATCH/DELETE. Dev-token mode is exempt: its custom
         // x-dev-token header can never be attached by another site without a CORS preflight, which is refused above.
         if (d.env.AUTH_MODE !== "dev" && MUTATING.has(m) && !originAllowed) return fail("origin_denied", 403);
+        if (d.env.AUTH_MODE === "password" && m === "POST" && p === "/api/admin/login") {
+          // Shared admin password. Counted before checking: at most LOGIN_MAX_PER_IP attempts per 10 minutes from one address
+          // and LOGIN_MAX_TOTAL from everywhere together, so guessing the password is impractical.
+          assertSafeConfig(d.env);
+          const body = await readJsonObject(req, SMALL_JSON_LIMIT);
+          onlyFields(body, ["password"]);
+          const password = stringField(body.password, 1, 256);
+          const identity = req.headers.get("cf-connecting-ip")?.trim() || (d.env.ENVIRONMENT === "development" ? "local-development" : "");
+          if (!identity) return out(503, { error: "temporarily_unavailable", message: messageForCode(lang, "temporarily_unavailable") });
+          const nowMs = d.clock.now().getTime();
+          const allowed = await consumeRateLimit(d.db, `login:${identity}`, nowMs, LOGIN_MAX_PER_IP)
+            && await consumeRateLimit(d.db, "login:all", nowMs, LOGIN_MAX_TOTAL);
+          if (!allowed) {
+            const retryAfter = Math.max(1, Math.ceil((INQUIRY_RATE_WINDOW_MS - nowMs % INQUIRY_RATE_WINDOW_MS) / 1000));
+            return out(429, { error: "rate_limited", message: messageForCode(lang, "rate_limited") }, { "retry-after": String(retryAfter) });
+          }
+          if (!(await verifyPassword(password, d.env.ADMIN_PASSWORD_HASH!))) return fail("bad_password", 401);
+          const token = await createSession(d.env.ADMIN_PASSWORD_HASH!, Math.floor(nowMs / 1000));
+          await d.db.batch([auditStmtFor(d, PASSWORD_ACTOR, "auth.login", {})]);
+          return out(200, { email: PASSWORD_ACTOR }, { "set-cookie": sessionCookie(token) });
+        }
+        if (d.env.AUTH_MODE === "password" && m === "POST" && p === "/api/admin/logout") {
+          return out(200, {}, { "set-cookie": clearedSessionCookie() });
+        }
         let actor: Actor;
         try { actor = (await authenticate(req, d.env, { jwks: d.jwks, nowSec: Math.floor(d.clock.now().getTime() / 1000) })).email; }
-        catch (e) { if (e instanceof AuthError) return fail("auth_denied", 401); throw e; }
+        catch (e) {
+          // `login` tells the panel which login screen to show (password form, or the Cloudflare Access button).
+          if (e instanceof AuthError) return out(401, { error: "auth_denied", message: messageForCode(lang, "auth_denied"), login: d.env.AUTH_MODE === "password" ? "password" : "access" });
+          throw e;
+        }
         if (m === "GET" && p === "/api/admin/me") return out(200, { email: actor });
         if (m === "GET" && p === "/api/admin/login") {
           // "Log in" button of the admin panel: Cloudflare Access asks for the e-mail code before this point; afterwards the

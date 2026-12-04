@@ -19,6 +19,7 @@
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "dev": "wrangler dev --local",
     "admin:build": "node scripts/build-admin.mjs",
+    "admin:password": "node scripts/set-admin-password.mjs",
     "cf:config": "node scripts/cloudflare-config.mjs",
     "cf:migrate": "wrangler d1 migrations apply DB --remote -c .cloudflare/wrangler.admin.jsonc",
     "cf:deploy": "node scripts/build-admin.mjs && wrangler deploy -c .cloudflare/wrangler.admin.jsonc && wrangler deploy -c .cloudflare/wrangler.public.jsonc"
