@@ -8,10 +8,11 @@ import { Environment, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { brand } from "@/lib/brand";
 import { applyWoodUV, createWoodMaps } from "./wood";
 import { ALL_PARTS, MODELS, ROOM, type MatKey, type ModelDef, type PartDef, type Stage } from "./models";
 
-const DARK = new THREE.Color("#161412");
+const DARK = new THREE.Color(brand.colors.home.night);
 
 type Materials = Record<MatKey, THREE.MeshStandardMaterial> & { walnut: THREE.MeshPhysicalMaterial };
 

@@ -9,6 +9,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import "lenis/dist/lenis.css";
+import { brand } from "@/lib/brand";
 import { copy, dirOf, type Locale } from "@/lib/content";
 import { homeTexts } from "./texts";
 import { LanguageSwitcher } from "../language-switcher";
@@ -25,6 +26,10 @@ export interface HomeData {
   craft: HomePhoto[];
   contacts: { phone: string; phoneLabel: string; telegram: string; telegramLabel: string; whatsapp: string };
 }
+
+// The giant name at the bottom of the page: sized for up to 4 letters, a longer name is scaled down to fit the width.
+const letters = [...brand.logo].map((ch) => (ch === " " ? "\u00a0" : ch));
+const wordmarkStyle = letters.length > 4 ? { ["--fit" as string]: 4 / letters.length } : undefined;
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -188,11 +193,11 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
 
   return (
     <div className={`px${ready ? " is-ready" : ""}`} ref={root}>
-      <div className="px-loader" aria-hidden="true"><span>USTA</span><i /></div>
+      <div className="px-loader" aria-hidden="true"><span>{brand.logo}</span><i /></div>
       <div className="px-progress" aria-hidden="true" />
 
       <header className="px-header">
-        <a className="px-logo" href="#top" aria-label={c.nav.home}>USTA</a>
+        <a className="px-logo" href="#top" aria-label={c.nav.home}>{brand.logo}</a>
         <nav className="px-nav" aria-label={t.menu}>{navItems.map(([href, label]) => <a key={href} href={href}>{label}</a>)}</nav>
         <div className="px-header-right">
           <LanguageSwitcher locale={locale} className="px-langs" />
@@ -333,8 +338,8 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
                 <p className="px-form-note">{t.formNote}</p>
               </form>
             </div>
-            <div className="px-wordmark" aria-hidden="true"><span>U</span><span>S</span><span>T</span><span>A</span></div>
-            <div className="px-foot px-mono"><span>© {new Date().getFullYear()} USTA</span><span>{c.footerLocation}</span><a href="#top">{t.top}</a></div>
+            <div className="px-wordmark" aria-hidden="true" style={wordmarkStyle}>{letters.map((letter, i) => <span key={i}>{letter}</span>)}</div>
+            <div className="px-foot px-mono"><span>© {new Date().getFullYear()} {brand.logo}</span><span>{c.footerLocation}</span><a href="#top">{t.top}</a></div>
           </div>
         </section>
       </main>

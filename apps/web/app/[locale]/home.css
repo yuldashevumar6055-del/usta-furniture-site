@@ -2,15 +2,8 @@
 html.lenis { scroll-behavior: auto !important; }
 
 .px {
-  --cream: #ebe5da;
-  --paper: #f4f0e8;
-  --ink: #1b1917;
-  --night: #161412;
-  --walnut: #5a3a26;
-  --walnut-deep: #23160f;
-  --brass: #b08a57;
-  --muted: #5e574f;
-  --rule: rgba(27, 25, 23, .16);
+  /* The palette itself is in brand/brand.json (see brandCss in lib/brand.ts). */
+  --rule: rgba(var(--ink-rgb), .16);
   --gutter: clamp(18px, 4vw, 64px);
   --display: var(--px-display), "Iowan Old Style", Georgia, serif;
   --body: var(--px-body), "Helvetica Neue", Arial, sans-serif;
@@ -48,7 +41,7 @@ html.lenis { scroll-behavior: auto !important; }
 .px-langs a:hover, .px-langs a.is-current { opacity: 1; }
 .px-langs a.is-current { text-decoration: underline; text-underline-offset: 5px; }
 .px-header-projects { display: inline-flex; align-items: center; min-height: 40px; padding: 0 20px; border: 1.5px solid currentColor; border-radius: 999px; font: 600 14px/1 var(--body); white-space: nowrap; transition: background .2s, color .2s; }
-.px-header-projects:hover { background: #efe9df; color: #161412; }
+.px-header-projects:hover { background: #efe9df; color: var(--night); }
 @media (max-width: 860px) { .px-nav { display: none; } }
 @media (max-width: 400px) { .px-header-projects { padding: 0 16px; } .px-header-right { gap: 14px; } }
 
@@ -58,8 +51,8 @@ html.lenis { scroll-behavior: auto !important; }
 .px-stage {
   --dawn: 0;
   position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden;
-  background: color-mix(in srgb-linear, #ebe5da calc(var(--dawn) * 100%), #161412);
-  color: color-mix(in srgb, #1b1917 calc(var(--dawn) * 100%), #efe9df);
+  background: color-mix(in srgb-linear, var(--cream) calc(var(--dawn) * 100%), var(--night));
+  color: color-mix(in srgb, var(--ink) calc(var(--dawn) * 100%), #efe9df);
 }
 .px-canvas { position: absolute; inset: 0; }
 .px-canvas canvas { display: block; }
@@ -67,9 +60,9 @@ html.lenis { scroll-behavior: auto !important; }
 /* The lit room is light: darken the bottom (heading, buttons), the top (menu) and the right edge (caption) so the text stays readable. */
 .px-vignette { position: absolute; inset: 0; pointer-events: none;
   background:
-    linear-gradient(to top, rgba(22, 20, 18, .9) 0%, rgba(22, 20, 18, .72) 30%, rgba(22, 20, 18, 0) 58%),
-    linear-gradient(to bottom, rgba(22, 20, 18, .7) 0%, rgba(22, 20, 18, 0) 24%),
-    linear-gradient(to left, rgba(22, 20, 18, .55) 0%, rgba(22, 20, 18, 0) 34%),
+    linear-gradient(to top, rgba(var(--night-rgb), .9) 0%, rgba(var(--night-rgb), .72) 30%, rgba(var(--night-rgb), 0) 58%),
+    linear-gradient(to bottom, rgba(var(--night-rgb), .7) 0%, rgba(var(--night-rgb), 0) 24%),
+    linear-gradient(to left, rgba(var(--night-rgb), .55) 0%, rgba(var(--night-rgb), 0) 34%),
     radial-gradient(ellipse 75% 70% at 50% 52%, transparent 45%, rgba(0, 0, 0, .45) 100%); }
 .px-piece { text-shadow: 0 1px 14px rgba(0, 0, 0, .55); }
 
@@ -92,7 +85,7 @@ html.lenis { scroll-behavior: auto !important; }
 .px-ruler-fill { position: absolute; left: 6px; top: 0; bottom: 0; width: 1px; background: var(--brass); box-shadow: 0 0 0 .5px var(--brass); transform-origin: top; transform: scaleY(0); }
 .px-ruler b { font-weight: 400; font-variant-numeric: tabular-nums; }
 
-.px-dim { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; will-change: transform; padding: 3px 7px; font: 400 13px/1 var(--mono); letter-spacing: .05em; white-space: nowrap; color: #3a2a1e; background: #ebe5da; }
+.px-dim { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; will-change: transform; padding: 3px 7px; font: 400 13px/1 var(--mono); letter-spacing: .05em; white-space: nowrap; color: #3a2a1e; background: var(--cream); }
 
 .px-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 0 30px; border: 0; border-radius: 2px; font: 500 16px/1 var(--body); letter-spacing: .03em; cursor: pointer; transition: background .25s, color .25s; }
 .px .px-btn-dark { background: var(--ink); color: #efe9df; }
@@ -212,7 +205,7 @@ html.lenis { scroll-behavior: auto !important; }
 .px-form input:focus, .px-form textarea:focus { outline: none; border-color: var(--brass); }
 .px-form .px-btn { justify-self: start; margin-top: 6px; }
 .px-form-note { font-size: 15px; color: #d3c6b0; min-height: 1.6em; }
-.px-wordmark { margin-top: clamp(80px, 15vh, 170px); display: flex; justify-content: space-between; overflow: hidden; font: 400 clamp(92px, 25vw, 420px)/.82 var(--display); letter-spacing: -.03em; color: var(--brass); padding-bottom: .06em; }
+.px-wordmark { margin-top: clamp(80px, 15vh, 170px); display: flex; justify-content: space-between; overflow: hidden; font: 400 calc(clamp(92px, 25vw, 420px) * var(--fit, 1))/.82 var(--display); letter-spacing: -.03em; color: var(--brass); padding-bottom: .06em; }
 .px-wordmark span { display: inline-block; transform: translateY(105%); }
 .px-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 30px; margin-top: 26px; padding-top: 18px; border-top: 1px solid rgba(239, 233, 223, .16); color: #d3c6b0; font-size: 14px; }
 @media (max-width: 860px) { .px-contact-grid { grid-template-columns: 1fr; } }
@@ -239,9 +232,9 @@ html.lenis { scroll-behavior: auto !important; }
 [dir="rtl"] .px-ruler { right: auto; left: var(--gutter); }
 [dir="rtl"] .px-vignette {
   background:
-    linear-gradient(to top, rgba(22, 20, 18, .9) 0%, rgba(22, 20, 18, .72) 30%, rgba(22, 20, 18, 0) 58%),
-    linear-gradient(to bottom, rgba(22, 20, 18, .7) 0%, rgba(22, 20, 18, 0) 24%),
-    linear-gradient(to right, rgba(22, 20, 18, .55) 0%, rgba(22, 20, 18, 0) 34%),
+    linear-gradient(to top, rgba(var(--night-rgb), .9) 0%, rgba(var(--night-rgb), .72) 30%, rgba(var(--night-rgb), 0) 58%),
+    linear-gradient(to bottom, rgba(var(--night-rgb), .7) 0%, rgba(var(--night-rgb), 0) 24%),
+    linear-gradient(to right, rgba(var(--night-rgb), .55) 0%, rgba(var(--night-rgb), 0) 34%),
     radial-gradient(ellipse 75% 70% at 50% 52%, transparent 45%, rgba(0, 0, 0, .45) 100%);
 }
 [dir="rtl"] .px-reasons li { padding-left: 0; padding-right: 18px; }

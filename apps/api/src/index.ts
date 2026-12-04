@@ -1,5 +1,6 @@
 import type { Actor, Clock, Db, MultipartStore, ObjectStore } from "./ports.ts";
 import { systemClock } from "./ports.ts";
+import brand from "../../web/brand/brand.json" with { type: "json" };
 import { AuthError, PASSWORD_ACTOR, assertSafeConfig, authenticate } from "./auth/access.ts";
 import { clearedSessionCookie, createSession, sessionCookie, verifyPassword } from "./auth/password.ts";
 import type { AuthEnv, Jwk } from "./auth/access.ts";
@@ -293,7 +294,7 @@ export function createApp(d: Deps) {
           const exp = await exportDatabase(d.db, d.clock);
           await d.db.batch([auditStmtFor(d, actor, "backup.manual_export", { sha256: exp.sha256 })]);
           const day = d.clock.now().toISOString().slice(0, 10);
-          return new Response(exp.json, { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store", "content-disposition": `attachment; filename="usta-backup-${day}.json"`, "x-backup-sha256": exp.sha256, ...cors } });
+          return new Response(exp.json, { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store", "content-disposition": `attachment; filename="${brand.id}-backup-${day}.json"`, "x-backup-sha256": exp.sha256, ...cors } });
         }
 
         const json = (maxBytes = ADMIN_JSON_LIMIT) => readJsonObject(req, maxBytes);

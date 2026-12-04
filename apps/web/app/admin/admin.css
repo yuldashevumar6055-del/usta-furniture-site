@@ -3,10 +3,10 @@
 .adm button, .adm input, .adm textarea { font: inherit; }
 .adm-top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 16px; color: var(--white); background: var(--ink); }
 .adm-brand { padding: 8px 0; border: 0; color: inherit; background: none; font-size: 19px; font-weight: 600; letter-spacing: .16em; cursor: pointer; }
-.adm-lang { min-width: 48px; min-height: 40px; border: 1px solid rgba(251,249,244,.4); border-radius: 20px; color: inherit; background: none; font-size: 14px; cursor: pointer; }
+.adm-lang { min-width: 48px; min-height: 40px; border: 1px solid rgba(var(--white-rgb),.4); border-radius: 20px; color: inherit; background: none; font-size: 14px; cursor: pointer; }
 .adm-main { max-width: 720px; margin: 0 auto; padding: 18px 16px 120px; }
 .adm-h1 { margin: 22px 0 12px; font-family: var(--serif); font-size: 30px; font-weight: 400; line-height: 1.15; }
-.adm-card { margin: 16px 0; padding: 18px 16px; border-radius: 14px; background: var(--white); box-shadow: 0 1px 0 rgba(41,39,32,.06); }
+.adm-card { margin: 16px 0; padding: 18px 16px; border-radius: 14px; background: var(--white); box-shadow: 0 1px 0 rgba(var(--ink-rgb),.06); }
 .adm-card h2 { margin: 0 0 6px; font-size: 19px; }
 .adm-muted { color: var(--muted); font-size: 15px; }
 .adm-note { margin: 24px 0; padding: 18px; border-radius: 14px; background: var(--white); }
@@ -59,8 +59,8 @@
 .adm-fieldset { display: grid; gap: 12px; margin: 14px 0 0; padding: 14px; border: 1px solid #e2dacd; border-radius: 12px; }
 .adm-fieldset legend { padding: 0 6px; font-weight: 600; }
 .adm-fieldset label { display: grid; gap: 6px; color: var(--muted); font-size: 15px; }
-.adm-fieldset input, .adm-fieldset textarea { width: 100%; padding: 12px; border: 1px solid #c9c0b2; border-radius: 10px; color: var(--ink); background: var(--white); font-size: 17px; }
-.adm-fieldset input:focus, .adm-fieldset textarea:focus { border-color: var(--ink); outline: 2px solid rgba(41,39,32,.15); }
+.adm-fieldset input, .adm-fieldset textarea { width: 100%; padding: 12px; border: 1px solid var(--stone); border-radius: 10px; color: var(--ink); background: var(--white); font-size: 17px; }
+.adm-fieldset input:focus, .adm-fieldset textarea:focus { border-color: var(--ink); outline: 2px solid rgba(var(--ink-rgb),.15); }
 .adm-check { min-height: 52px; display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 16px; cursor: pointer; }
 .adm-check input { width: 24px; height: 24px; flex: 0 0 24px; }
 
@@ -71,7 +71,7 @@
 .adm-message.is-error { color: #7d2416; background: #f6dcd6; }
 .adm-actions { display: grid; gap: 10px; margin-top: 18px; }
 
-.adm-busy { position: fixed; z-index: 50; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(41,39,32,.55); }
+.adm-busy { position: fixed; z-index: 50; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(var(--ink-rgb),.55); }
 .adm-busy p { margin: 0; padding: 20px 26px; border-radius: 14px; color: var(--ink); background: var(--white); font-size: 18px; font-weight: 600; text-align: center; }
 
 @media (min-width: 640px) {
@@ -81,5 +81,5 @@
 .adm-top-actions { display: flex; gap: 8px; }
 .adm-password { display: grid; gap: 14px; margin-top: 16px; text-align: left; }
 .adm-password > label:first-of-type { display: grid; gap: 6px; color: var(--muted); font-size: 15px; }
-.adm-password input[type="password"], .adm-password input[type="text"] { width: 100%; min-height: 52px; padding: 12px; border: 1px solid #c9c0b2; border-radius: 10px; color: var(--ink); background: var(--white); font-size: 17px; }
-.adm-password input:focus { border-color: var(--ink); outline: 2px solid rgba(41,39,32,.15); }
+.adm-password input[type="password"], .adm-password input[type="text"] { width: 100%; min-height: 52px; padding: 12px; border: 1px solid var(--stone); border-radius: 10px; color: var(--ink); background: var(--white); font-size: 17px; }
+.adm-password input:focus { border-color: var(--ink); outline: 2px solid rgba(var(--ink-rgb),.15); }

@@ -1,0 +1,217 @@
+{
+  "id": "usta",
+  "logo": "USTA",
+  "name": {
+    "uz": "Usta",
+    "ru": "Usta",
+    "en": "Usta",
+    "ar": "أوستا"
+  },
+  "foundedYear": 1999,
+  "projectsDone": 2000,
+  "contacts": {
+    "phone": "",
+    "telegram": "",
+    "whatsapp": ""
+  },
+  "showBuiltInWorks": true,
+  "site": {
+    "title": "{name} — mebel ustaxonasi",
+    "description": "Oʻzbekiston bo‘ylab individual mebel loyihalari va ustaxona portfoliosi."
+  },
+  "colors": {
+    "site": {
+      "ivory": "#f5f2eb",
+      "sand": "#e7e0d4",
+      "stone": "#c9c0b2",
+      "ink": "#292720",
+      "muted": "#5e574f",
+      "walnut": "#49382c",
+      "white": "#fbf9f4",
+      "bronze": "#8f6f4b",
+      "bronze-light": "#d9b98f",
+      "line": "#dcd4c7",
+      "night": "#2a241e"
+    },
+    "home": {
+      "cream": "#ebe5da",
+      "paper": "#f4f0e8",
+      "ink": "#1b1917",
+      "night": "#161412",
+      "walnut": "#5a3a26",
+      "walnut-deep": "#23160f",
+      "brass": "#b08a57",
+      "muted": "#5e574f"
+    }
+  },
+  "texts": {
+    "uz": {
+      "siteTitle": "Mebel ustaxonasi",
+      "siteDescription": "Oʻzbekistondagi individual mebel loyihalari va ustaxona portfoliosi.",
+      "location": "O‘zbekiston",
+      "heroLine1": "Mebel",
+      "heroLine2": "detaldan boshlanadi",
+      "aboutIntro": "Biz har bir buyurtmani xona o‘lchami, foydalanish odatlari va siz tanlagan materiallardan boshlaymiz. Natija — makonga tabiiy singadigan mebel.",
+      "aboutText": "{logo} — mebel ustaxonasi. Biz mebelni individual o‘lchamlar bo‘yicha tayyorlaymiz: birinchi eskizdan o‘rnatishgacha. Katalog va tayyor modullarsiz.",
+      "yearsValue": "{year} yildan",
+      "yearsLabel": "mebel tayyorlaymiz",
+      "projectsValue": "{projects}+",
+      "projectsLabel": "bajarilgan loyiha",
+      "reasons": [
+        "Premium sifat: puxta ishlov va ishonchli materiallar",
+        "Individual dizayn: o‘lcham va makoningizga mos loyiha",
+        "Har bir bosqichda yordam: loyiha davomida doim aloqadamiz"
+      ],
+      "worksTitle": "Obyektlarda olingan,",
+      "worksTitleEm": "o‘rnatilgandan so‘ng",
+      "steps": [
+        {
+          "title": "Uchrashuv va o‘lchov",
+          "text": "Borib, xonani o‘lchaymiz va undan qanday foydalanishingizni muhokama qilamiz."
+        },
+        {
+          "title": "Loyiha va material tanlash",
+          "text": "Mebelni o‘lchamlari bilan chizamiz, material va furnitura tanlaymiz."
+        },
+        {
+          "title": "Ustaxonada tayyorlash",
+          "text": "Mebelni o‘z ustaxonamizda tayyorlaymiz."
+        },
+        {
+          "title": "Yetkazish va o‘rnatish",
+          "text": "Olib kelamiz, yig‘amiz va hamma narsani sathga to‘g‘rilaymiz."
+        }
+      ],
+      "contactTitle": "Sizning xonangizdan boshlaymiz.",
+      "contactText": "Qisqacha yozing — siz bilan bog‘lanib, loyiha tafsilotlarini muhokama qilamiz.",
+      "projectsIntro": "Har bir makon uchun alohida o‘ylangan mebel yechimlari.",
+      "footerLine": "O‘lchov bilan tayyorlangan. Uzoq yillar xizmat qilishga mo‘ljallangan."
+    },
+    "ru": {
+      "siteTitle": "Мебельная мастерская",
+      "siteDescription": "Индивидуальные мебельные проекты и портфолио мастерской в Узбекистане.",
+      "location": "Узбекистан",
+      "heroLine1": "Мебель начинается",
+      "heroLine2": "с детали",
+      "aboutIntro": "Каждый заказ начинается с размеров помещения, ваших привычек и выбранных материалов. В результате мебель естественно становится частью пространства.",
+      "aboutText": "{logo} — мебельная мастерская. Мы делаем мебель по индивидуальным размерам: от первого эскиза до установки. Без каталогов и типовых модулей.",
+      "yearsValue": "с {year}",
+      "yearsLabel": "года делаем мебель",
+      "projectsValue": "{projects}+",
+      "projectsLabel": "выполненных проектов",
+      "reasons": [
+        "Премиальное качество: тщательная отделка и надёжные материалы",
+        "Индивидуальный дизайн: проект с учётом размеров и вашего пространства",
+        "Поддержка на каждом этапе: остаёмся на связи на протяжении проекта"
+      ],
+      "worksTitle": "Снято на объектах,",
+      "worksTitleEm": "после установки",
+      "steps": [
+        {
+          "title": "Встреча и замер",
+          "text": "Приезжаем, измеряем помещение и обсуждаем, как вы им пользуетесь."
+        },
+        {
+          "title": "Проект и выбор материалов",
+          "text": "Рисуем мебель в размерах, подбираем материалы и фурнитуру."
+        },
+        {
+          "title": "Изготовление в мастерской",
+          "text": "Изготавливаем мебель в своей мастерской."
+        },
+        {
+          "title": "Доставка и установка",
+          "text": "Привозим, собираем и выставляем всё по уровню."
+        }
+      ],
+      "contactTitle": "Начнём с вашего пространства.",
+      "contactText": "Расскажите о задаче — свяжемся с вами и обсудим детали проекта.",
+      "projectsIntro": "Мебельные решения, продуманные для каждого пространства.",
+      "footerLine": "Создано по размерам. Сделано, чтобы служить долго."
+    },
+    "en": {
+      "siteTitle": "Furniture workshop",
+      "siteDescription": "Custom furniture projects and the portfolio of a furniture workshop in Uzbekistan.",
+      "location": "Uzbekistan",
+      "heroLine1": "Furniture",
+      "heroLine2": "starts with a detail",
+      "aboutIntro": "Every order starts with the size of the room, your habits and the materials you choose. The result is furniture that naturally becomes part of the space.",
+      "aboutText": "{logo} is a furniture workshop. We make furniture to your exact measurements, from the first sketch to installation. No catalogues, no standard modules.",
+      "yearsValue": "since {year}",
+      "yearsLabel": "making furniture",
+      "projectsValue": "{projects}+",
+      "projectsLabel": "projects completed",
+      "reasons": [
+        "Premium quality: careful finishing and reliable materials",
+        "Custom design: a project made for your measurements and space",
+        "Support at every stage: we stay in touch throughout the project"
+      ],
+      "worksTitle": "Photographed on site,",
+      "worksTitleEm": "after installation",
+      "steps": [
+        {
+          "title": "Meeting and measuring",
+          "text": "We come, measure the room and talk about how you use it."
+        },
+        {
+          "title": "Design and materials",
+          "text": "We draw the furniture to size and choose materials and hardware."
+        },
+        {
+          "title": "Made in our workshop",
+          "text": "We make the furniture in our own workshop."
+        },
+        {
+          "title": "Delivery and installation",
+          "text": "We deliver, assemble and level everything."
+        }
+      ],
+      "contactTitle": "Let’s start with your room.",
+      "contactText": "Tell us briefly what you need — we will contact you and discuss the details of the project.",
+      "projectsIntro": "Furniture solutions thought out for every space.",
+      "footerLine": "Made to measure. Built to last for years."
+    },
+    "ar": {
+      "siteTitle": "ورشة أثاث",
+      "siteDescription": "مشاريع أثاث حسب الطلب ومعرض أعمال ورشة أثاث في أوزبكستان.",
+      "location": "أوزبكستان",
+      "heroLine1": "الأثاث",
+      "heroLine2": "يبدأ من التفاصيل",
+      "aboutIntro": "يبدأ كل طلب بمقاسات الغرفة وعاداتك والمواد التي تختارها. والنتيجة أثاث يندمج في المكان بشكل طبيعي.",
+      "aboutText": "{name} ورشة أثاث. نصنع الأثاث على مقاساتك تماماً: من الرسم الأول حتى التركيب. بلا كتالوجات ولا وحدات جاهزة.",
+      "yearsValue": "منذ {year}",
+      "yearsLabel": "نصنع الأثاث",
+      "projectsValue": "+{projects}",
+      "projectsLabel": "مشروع منجز",
+      "reasons": [
+        "جودة عالية: تشطيب دقيق ومواد موثوقة",
+        "تصميم خاص: مشروع يناسب مقاساتك ومساحتك",
+        "دعم في كل مرحلة: نبقى على تواصل طوال المشروع"
+      ],
+      "worksTitle": "صُوّرت في المواقع،",
+      "worksTitleEm": "بعد التركيب",
+      "steps": [
+        {
+          "title": "اللقاء وأخذ المقاسات",
+          "text": "نأتي إليك، ونقيس الغرفة، ونتحدث عن طريقة استخدامك لها."
+        },
+        {
+          "title": "التصميم واختيار المواد",
+          "text": "نرسم الأثاث بمقاساته، ونختار المواد والإكسسوارات."
+        },
+        {
+          "title": "التصنيع في ورشتنا",
+          "text": "نصنع الأثاث في ورشتنا الخاصة."
+        },
+        {
+          "title": "التوصيل والتركيب",
+          "text": "نوصله ونركّبه ونضبط استواء كل شيء."
+        }
+      ],
+      "contactTitle": "لنبدأ من غرفتك.",
+      "contactText": "أخبرنا باختصار بما تحتاجه — سنتواصل معك ونناقش تفاصيل المشروع.",
+      "projectsIntro": "حلول أثاث مدروسة لكل مساحة.",
+      "footerLine": "مصنوع حسب المقاس. ليخدم سنوات طويلة."
+    }
+  }
+}

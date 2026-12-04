@@ -1,9 +1,11 @@
 // Every word the admin panel shows, in Uzbek (default) and Russian. Short, plain, no technical terms.
+import { brand } from "../brand.ts";
+
 export type AdminLang = "uz" | "ru";
 
 export const adminTexts = {
   uz: {
-    title: "USTA — boshqaruv",
+    title: `${brand.logo} — boshqaruv`,
     loading: "Yuklanmoqda…",
     langSwitch: "RU",
     // login
@@ -85,7 +87,7 @@ export const adminTexts = {
     cannotPublish: "Saytga chiqarib bo‘lmadi:",
   },
   ru: {
-    title: "USTA — управление",
+    title: `${brand.logo} — управление`,
     loading: "Загрузка…",
     langSwitch: "UZ",
     loginTitle: "Вход",

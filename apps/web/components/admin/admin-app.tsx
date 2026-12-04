@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ADMIN_API_URL, ApiError, api, captureDevToken, hasDevToken, thumbUrl } from "@/lib/admin/api";
 import type { Category, ListedProject, ProjectList } from "@/lib/admin/api";
+import { brand } from "@/lib/brand";
 import { adminTexts, type AdminLang } from "@/lib/admin/texts";
 import { ProjectEditor } from "./project-editor";
 
@@ -71,7 +72,7 @@ export function AdminApp() {
   return (
     <div className="adm" lang={lang}>
       <header className="adm-top">
-        <button type="button" className="adm-brand" onClick={() => go({ name: "list" })}>USTA</button>
+        <button type="button" className="adm-brand" onClick={() => go({ name: "list" })}>{brand.logo}</button>
         <div className="adm-top-actions">
           {auth === "in" && loginMode === "password" && (
             <button type="button" className="adm-lang" onClick={() => void api(lang, "POST", "/api/admin/logout").finally(() => setAuth("out"))}>{t.logout}</button>
@@ -148,7 +149,7 @@ function PasswordLogin({ lang, onDone }: { lang: AdminLang; onDone: () => void }
       <p>{t.passwordText}</p>
       <form className="adm-password" onSubmit={(e) => void submit(e)}>
         {/* A username field (hidden) lets the phone's password manager save and fill the password. */}
-        <input type="text" name="username" autoComplete="username" value="usta-admin" readOnly hidden />
+        <input type="text" name="username" autoComplete="username" value={`${brand.id}-admin`} readOnly hidden />
         <label>{t.passwordLabel}
           <input type={show ? "text" : "password"} name="password" autoComplete="current-password" value={password}
             onChange={(e) => setPassword(e.target.value)} maxLength={256} required autoFocus disabled={busy} />

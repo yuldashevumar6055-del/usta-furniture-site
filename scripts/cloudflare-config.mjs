@@ -1,18 +1,21 @@
 // Writes the two real Cloudflare configurations into .cloudflare/ (ignored by git, so no real id ever reaches the repository).
-//   usta-admin : admin panel + admin API behind one shared password (AUTH_MODE=password); runs the scheduled jobs.
-//   usta-api   : public reads for the website (projects, categories, photos); admin API switched off (PUBLIC_ONLY=1).
+// Names start with "id" from apps/web/brand/brand.json ("usta" for USTA):
+//   <id>-admin : admin panel + admin API behind one shared password (AUTH_MODE=password); runs the scheduled jobs.
+//   <id>-api   : public reads for the website (projects, categories, photos); admin API switched off (PUBLIC_ONLY=1).
 // Both use the same D1 database and R2 buckets. Login settings (ACCESS_TEAM_DOMAIN, ACCESS_AUD, ADMIN_EMAILS) are
 // Worker secrets set with `wrangler secret put`, not stored in any file.
 //
-// Usage: npm run cf:config -- --d1 <database_id from "wrangler d1 create usta-db">
+// Usage: npm run cf:config -- --d1 <database_id from "wrangler d1 create <id>-db">
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readBrand } from "../apps/web/scripts/brand.mjs";
 
+const { id } = readBrand();
 const args = process.argv.slice(2);
 const d1 = args[args.indexOf("--d1") + 1];
 if (!args.includes("--d1") || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(d1 ?? "")) {
-  console.error('Usage: npm run cf:config -- --d1 <database_id>\nThe id is printed by "npx wrangler d1 create usta-db" (looks like 1a2b3c4d-....).');
+  console.error(`Usage: npm run cf:config -- --d1 <database_id>\nThe id is printed by "npx wrangler d1 create ${id}-db" (looks like 1a2b3c4d-....).`);
   process.exit(1);
 }
 
@@ -25,17 +28,17 @@ const common = {
   compatibility_flags: ["nodejs_compat"],
   workers_dev: true,
   preview_urls: false,
-  d1_databases: [{ binding: "DB", database_name: "usta-db", database_id: d1, migrations_dir: "../migrations" }],
+  d1_databases: [{ binding: "DB", database_name: `${id}-db`, database_id: d1, migrations_dir: "../migrations" }],
   r2_buckets: [
-    { binding: "ORIGINALS", bucket_name: "usta-originals" },
-    { binding: "PUBLIC_IMAGES", bucket_name: "usta-public" },
-    { binding: "BACKUP", bucket_name: "usta-backup" },
+    { binding: "ORIGINALS", bucket_name: `${id}-originals` },
+    { binding: "PUBLIC_IMAGES", bucket_name: `${id}-public` },
+    { binding: "BACKUP", bucket_name: `${id}-backup` },
   ],
   observability: { enabled: true },
 };
 
 const admin = {
-  name: "usta-admin",
+  name: `${id}-admin`,
   ...common,
   // Login with one shared password (secret ADMIN_PASSWORD_HASH, set with `npm run admin:password`).
   vars: { ENVIRONMENT: "production", AUTH_MODE: "password" },
@@ -44,7 +47,7 @@ const admin = {
   triggers: { crons: ["*/5 * * * *"] },
 };
 const pub = {
-  name: "usta-api",
+  name: `${id}-api`,
   ...common,
   vars: { ENVIRONMENT: "production", AUTH_MODE: "access", PUBLIC_ONLY: "1" },
 };

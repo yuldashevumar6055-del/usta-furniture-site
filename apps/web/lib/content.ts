@@ -1,4 +1,5 @@
 import photoSizes from "./project-photos.json" with { type: "json" };
+import { brand, brandTexts } from "./brand.ts";
 
 /** Site languages, in the order the language switcher shows them. The first one is the default. */
 export const LOCALES = ["uz", "ru", "en", "ar"] as const;
@@ -63,7 +64,7 @@ export const categories: Category[] = [
   { id: "stairs", title: { uz: "Zinapoyalar", ru: "Лестницы", en: "Staircases", ar: "السلالم" }, short: { uz: "Zinapoya", ru: "Лестница", en: "Staircase", ar: "درج" } },
 ];
 
-export const projects: Project[] = [
+const builtInWorks: Project[] = [
   {
     id: "living-room-wall-panels", slug: "living-room-wall-panels", category: "living", featured: true,
     title: { uz: "Devor panelli mehmonxona", ru: "Гостиная с настенными панелями", en: "Living room with wall panels", ar: "غرفة معيشة بألواح جدارية" },
@@ -275,21 +276,31 @@ export const projects: Project[] = [
   },
 ];
 
-export const heroPhoto = projects[0].photos[0];
+/** USTA's own works. Another workshop switches them off ("showBuiltInWorks": false) and adds its works in the admin panel. */
+export const projects: Project[] = brand.showBuiltInWorks ? builtInWorks : [];
+
+// Interface wording, the same for every workshop. The workshop's own texts come from brand/brand.json.
+const ownTexts = (locale: Locale) => {
+  const t = brandTexts(locale);
+  return {
+    brand: brand.logo, introText: t.aboutIntro, steps: t.steps.map((s) => s.title),
+    contactTitle: t.contactTitle, contactText: t.contactText, projectsIntro: t.projectsIntro,
+    footerLine: t.footerLine, footerLocation: t.location, metaTitle: t.siteTitle, metaDescription: t.siteDescription,
+  };
+};
 
 export const copy = {
   uz: {
-    brand: "USTA",
+    ...ownTexts("uz"),
     nav: { home: "Bosh sahifa", projects: "Loyihalar", categories: "Kategoriyalar", about: "Biz haqimizda", contact: "Bog‘lanish" },
     heroEyebrow: "Buyurtma asosida mebel · O‘zbekiston",
     heroTitle: "Makoningizga ilhom beruvchi mebel tayyorlab beramiz.",
     heroText: "Mukammal sifat. Sizga mos individual yechimlar.",
     viewProjects: "Loyihalarni ko‘rish", startProject: "Loyihani muhokama qilish",
     introLabel: "Ustaxona haqida", introTitle: "Yaxshi mebel — kundalik hayotning bir qismi.",
-    introText: "Biz har bir buyurtmani xona o‘lchami, foydalanish odatlari va siz tanlagan materiallardan boshlaymiz. Natija — makonga tabiiy singadigan mebel.",
     categoriesLabel: "Yo‘nalishlar", categoriesTitle: "Har bir xona uchun yechim",
     featuredLabel: "Tanlangan ishlar", featuredTitle: "So‘nggi loyihalar", allProjects: "Barcha loyihalar",
-    whyLabel: "Nega Usta", whyTitle: "Ustalik mayda detallarda bilinadi.",
+    whyLabel: `Nega ${brand.name.uz}`, whyTitle: "Ustalik mayda detallarda bilinadi.",
     reasons: [
       { title: "Premium sifat", text: "Puxta ishlov va ishonchli materiallar." },
       { title: "Individual dizayn", text: "O‘lcham va makoningizga mos loyiha." },
@@ -297,36 +308,30 @@ export const copy = {
       { title: "Doimiy aloqa", text: "Har bir bosqichda siz bilan birgamiz." },
     ],
     processLabel: "Jarayon", processTitle: "G‘oyadan tayyor mebelgacha",
-    steps: ["Uchrashuv va o‘lchov", "Loyiha va material tanlash", "Ustaxonada tayyorlash", "Yetkazish va o‘rnatish"],
-    contactLabel: "Keyingi qadam", contactTitle: "Sizning xonangizdan boshlaymiz.",
-    contactText: "Qisqacha yozing — siz bilan bog‘lanib, loyiha tafsilotlarini muhokama qilamiz.",
+    contactLabel: "Keyingi qadam",
     phone: "Telefon", telegram: "Telegram", whatsapp: "WhatsApp",
     contactMissing: "Aloqa ma’lumotlari egasi tomonidan kiritilmoqda.",
     formName: "Ismingiz", formPhone: "Telefon raqamingiz", formMessage: "Qanday mebel kerak?", formSend: "Xabar tayyorlash",
     formHint: "Xabar tanlangan aloqa ilovasida ochiladi; hech narsa avtomatik yuborilmaydi.",
     formRequired: "Barcha maydonlarni to‘ldiring.",
-    projectsTitle: "Loyihalar", projectsIntro: "Har bir makon uchun alohida o‘ylangan mebel yechimlari.",
+    projectsTitle: "Loyihalar",
     filterAll: "Barchasi", projectCount: "loyiha",
     details: "Loyiha haqida", category: "Yo‘nalish",
     related: "O‘xshash yo‘nalishlar", back: "Loyihalarga qaytish", backHome: "Bosh sahifaga qaytish", projectCta: "Shunga o‘xshash buyurtma",
     notFound: "Loyiha topilmadi", notFoundText: "Ushbu loyiha mavjud emas yoki manzil o‘zgargan.",
-    footerLine: "O‘lchov bilan tayyorlangan. Uzoq yillar xizmat qilishga mo‘ljallangan.",
-    footerLocation: "O‘zbekiston",
     menuOpen: "Menyuni ochish", menuClose: "Menyuni yopish", navLabel: "Asosiy navigatsiya", chooseLanguage: "Tilni tanlang",
-    metaTitle: "Mebel ustaxonasi", metaDescription: "Oʻzbekistondagi individual mebel loyihalari va ustaxona portfoliosi.",
   },
   ru: {
-    brand: "USTA",
+    ...ownTexts("ru"),
     nav: { home: "Главная", projects: "Проекты", categories: "Категории", about: "О нас", contact: "Контакты" },
     heroEyebrow: "Мебель на заказ · Узбекистан",
     heroTitle: "Создаём мебель, которая вдохновляет.",
     heroText: "Премиальный дизайн. Безупречное качество. Индивидуальные решения для вашего пространства.",
     viewProjects: "Посмотреть проекты", startProject: "Обсудить проект",
     introLabel: "О мастерской", introTitle: "Хорошая мебель — часть повседневной жизни.",
-    introText: "Каждый заказ начинается с размеров помещения, ваших привычек и выбранных материалов. В результате мебель естественно становится частью пространства.",
     categoriesLabel: "Направления", categoriesTitle: "Решения для каждой комнаты",
     featuredLabel: "Выбор мастерской", featuredTitle: "Недавние проекты", allProjects: "Все проекты",
-    whyLabel: "Почему Usta", whyTitle: "Мастерство заметно в деталях.",
+    whyLabel: `Почему ${brand.name.ru}`, whyTitle: "Мастерство заметно в деталях.",
     reasons: [
       { title: "Премиальное качество", text: "Тщательная отделка и надёжные материалы." },
       { title: "Индивидуальный дизайн", text: "Проект с учётом размеров и вашего пространства." },
@@ -334,36 +339,30 @@ export const copy = {
       { title: "Поддержка на каждом этапе", text: "Остаёмся на связи на протяжении проекта." },
     ],
     processLabel: "Как работаем", processTitle: "От идеи до готовой мебели",
-    steps: ["Встреча и замер", "Проект и выбор материалов", "Изготовление в мастерской", "Доставка и установка"],
-    contactLabel: "Следующий шаг", contactTitle: "Начнём с вашего пространства.",
-    contactText: "Расскажите о задаче — свяжемся с вами и обсудим детали проекта.",
+    contactLabel: "Следующий шаг",
     phone: "Телефон", telegram: "Telegram", whatsapp: "WhatsApp",
     contactMissing: "Контактные данные добавляются владельцем.",
     formName: "Ваше имя", formPhone: "Номер телефона", formMessage: "Какая мебель вам нужна?", formSend: "Подготовить сообщение",
     formHint: "Сообщение откроется в выбранном приложении; оно не отправляется автоматически.",
     formRequired: "Заполните все поля.",
-    projectsTitle: "Проекты", projectsIntro: "Мебельные решения, продуманные для каждого пространства.",
+    projectsTitle: "Проекты",
     filterAll: "Все", projectCount: "проектов",
     details: "О проекте", category: "Направление",
     related: "Похожие направления", back: "Назад к проектам", backHome: "На главную", projectCta: "Обсудить похожий заказ",
     notFound: "Проект не найден", notFoundText: "Проекта нет или адрес изменился.",
-    footerLine: "Создано по размерам. Сделано, чтобы служить долго.",
-    footerLocation: "Узбекистан",
     menuOpen: "Открыть меню", menuClose: "Закрыть меню", navLabel: "Основная навигация", chooseLanguage: "Выберите язык",
-    metaTitle: "Мебельная мастерская", metaDescription: "Индивидуальные мебельные проекты и портфолио мастерской в Узбекистане.",
   },
   en: {
-    brand: "USTA",
+    ...ownTexts("en"),
     nav: { home: "Home", projects: "Projects", categories: "Categories", about: "About us", contact: "Contact" },
     heroEyebrow: "Furniture made to order · Uzbekistan",
     heroTitle: "We make furniture that inspires your space.",
     heroText: "Premium design. Flawless quality. Solutions made for your space.",
     viewProjects: "View projects", startProject: "Discuss a project",
     introLabel: "About the workshop", introTitle: "Good furniture is part of everyday life.",
-    introText: "Every order starts with the size of the room, your habits and the materials you choose. The result is furniture that naturally becomes part of the space.",
     categoriesLabel: "What we make", categoriesTitle: "A solution for every room",
     featuredLabel: "Workshop picks", featuredTitle: "Recent projects", allProjects: "All projects",
-    whyLabel: "Why Usta", whyTitle: "Craft shows in the details.",
+    whyLabel: `Why ${brand.name.en}`, whyTitle: "Craft shows in the details.",
     reasons: [
       { title: "Premium quality", text: "Careful finishing and reliable materials." },
       { title: "Custom design", text: "A project made for your measurements and space." },
@@ -371,36 +370,30 @@ export const copy = {
       { title: "Always in touch", text: "We stay with you at every stage." },
     ],
     processLabel: "How we work", processTitle: "From idea to finished furniture",
-    steps: ["Meeting and measuring", "Design and materials", "Made in our workshop", "Delivery and installation"],
-    contactLabel: "Next step", contactTitle: "Let’s start with your room.",
-    contactText: "Tell us briefly what you need — we will contact you and discuss the details of the project.",
+    contactLabel: "Next step",
     phone: "Phone", telegram: "Telegram", whatsapp: "WhatsApp",
     contactMissing: "Contact details are being added by the owner.",
     formName: "Your name", formPhone: "Your phone number", formMessage: "What furniture do you need?", formSend: "Prepare message",
     formHint: "The message opens in the app you choose; nothing is sent automatically.",
     formRequired: "Please fill in all fields.",
-    projectsTitle: "Projects", projectsIntro: "Furniture solutions thought out for every space.",
+    projectsTitle: "Projects",
     filterAll: "All", projectCount: "projects",
     details: "About the project", category: "Category",
     related: "Similar projects", back: "Back to projects", backHome: "Back to home", projectCta: "Order something similar",
     notFound: "Project not found", notFoundText: "This project does not exist or its address has changed.",
-    footerLine: "Made to measure. Built to last for years.",
-    footerLocation: "Uzbekistan",
     menuOpen: "Open menu", menuClose: "Close menu", navLabel: "Main navigation", chooseLanguage: "Choose language",
-    metaTitle: "Furniture workshop", metaDescription: "Custom furniture projects and the portfolio of a furniture workshop in Uzbekistan.",
   },
   ar: {
-    brand: "USTA",
+    ...ownTexts("ar"),
     nav: { home: "الرئيسية", projects: "المشاريع", categories: "الفئات", about: "من نحن", contact: "تواصل معنا" },
     heroEyebrow: "أثاث حسب الطلب · أوزبكستان",
     heroTitle: "نصنع أثاثاً يمنح مساحتك الإلهام.",
     heroText: "تصميم راقٍ. جودة لا تشوبها شائبة. حلول مصمّمة لمساحتك.",
     viewProjects: "مشاهدة المشاريع", startProject: "ناقش مشروعك",
     introLabel: "عن الورشة", introTitle: "الأثاث الجيد جزء من الحياة اليومية.",
-    introText: "يبدأ كل طلب بمقاسات الغرفة وعاداتك والمواد التي تختارها. والنتيجة أثاث يندمج في المكان بشكل طبيعي.",
     categoriesLabel: "مجالات عملنا", categoriesTitle: "حلّ لكل غرفة",
     featuredLabel: "مختارات الورشة", featuredTitle: "أحدث المشاريع", allProjects: "جميع المشاريع",
-    whyLabel: "لماذا أوستا", whyTitle: "الإتقان يظهر في التفاصيل.",
+    whyLabel: `لماذا ${brand.name.ar}`, whyTitle: "الإتقان يظهر في التفاصيل.",
     reasons: [
       { title: "جودة عالية", text: "تشطيب دقيق ومواد موثوقة." },
       { title: "تصميم خاص", text: "مشروع يناسب مقاساتك ومساحتك." },
@@ -408,30 +401,26 @@ export const copy = {
       { title: "تواصل دائم", text: "نبقى معك في كل مرحلة." },
     ],
     processLabel: "طريقة عملنا", processTitle: "من الفكرة إلى الأثاث الجاهز",
-    steps: ["اللقاء وأخذ المقاسات", "التصميم واختيار المواد", "التصنيع في ورشتنا", "التوصيل والتركيب"],
-    contactLabel: "الخطوة التالية", contactTitle: "لنبدأ من غرفتك.",
-    contactText: "أخبرنا باختصار بما تحتاجه — سنتواصل معك ونناقش تفاصيل المشروع.",
+    contactLabel: "الخطوة التالية",
     phone: "الهاتف", telegram: "تيليغرام", whatsapp: "واتساب",
     contactMissing: "يقوم المالك بإضافة بيانات التواصل.",
     formName: "اسمك", formPhone: "رقم هاتفك", formMessage: "ما الأثاث الذي تحتاجه؟", formSend: "تجهيز الرسالة",
     formHint: "ستُفتح الرسالة في التطبيق الذي تختاره؛ لا يُرسل أي شيء تلقائياً.",
     formRequired: "يرجى ملء جميع الحقول.",
-    projectsTitle: "المشاريع", projectsIntro: "حلول أثاث مدروسة لكل مساحة.",
+    projectsTitle: "المشاريع",
     filterAll: "الكل", projectCount: "مشروع",
     details: "عن المشروع", category: "الفئة",
     related: "مشاريع مشابهة", back: "العودة إلى المشاريع", backHome: "العودة إلى الرئيسية", projectCta: "اطلب شيئاً مشابهاً",
     notFound: "المشروع غير موجود", notFoundText: "هذا المشروع غير موجود أو تغيّر عنوانه.",
-    footerLine: "مصنوع حسب المقاس. ليخدم سنوات طويلة.",
-    footerLocation: "أوزبكستان",
     menuOpen: "فتح القائمة", menuClose: "إغلاق القائمة", navLabel: "التنقل الرئيسي", chooseLanguage: "اختر اللغة",
-    metaTitle: "ورشة أثاث", metaDescription: "مشاريع أثاث حسب الطلب ومعرض أعمال ورشة أثاث في أوزبكستان.",
   },
 } as const;
 
+/** Contacts from brand/brand.json; a NEXT_PUBLIC_* setting on the hosting, when present, wins. */
 export function getContactLinks() {
-  const phone = process.env.NEXT_PUBLIC_CONTACT_PHONE?.trim() ?? "";
-  const telegram = process.env.NEXT_PUBLIC_TELEGRAM_URL?.trim() ?? "";
-  const whatsapp = process.env.NEXT_PUBLIC_WHATSAPP_URL?.trim() ?? "";
+  const phone = process.env.NEXT_PUBLIC_CONTACT_PHONE?.trim() || brand.contacts.phone;
+  const telegram = process.env.NEXT_PUBLIC_TELEGRAM_URL?.trim() || brand.contacts.telegram;
+  const whatsapp = process.env.NEXT_PUBLIC_WHATSAPP_URL?.trim() || brand.contacts.whatsapp;
   const telegramUser = telegramUserName(telegram);
   const telegramUrl = telegramUser ? `https://t.me/${telegramUser}` : "";
   return {

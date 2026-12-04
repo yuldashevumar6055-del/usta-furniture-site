@@ -3,7 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
+    "predev": "node scripts/brand.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/brand.mjs",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit"
