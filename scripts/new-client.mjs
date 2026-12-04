@@ -42,6 +42,10 @@ const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
 for (const f of ["brand/icon.svg", "app/icon.svg"]) writeFileSync(join(target, "apps/web", f), icon);
 
 git(target, "init", "--quiet", "--initial-branch=main");
+// The author's name may be set only in this project's git settings, so the copy gets the same one.
+for (const key of ["user.name", "user.email"]) {
+  try { git(target, "config", key, git(root, "config", key).trim()); } catch { /* not set anywhere: reported below */ }
+}
 git(target, "add", "--all");
 try { git(target, "commit", "--quiet", "-m", `Site for ${name}`); }
 catch { console.log("Первый коммит не создан (проверьте имя и e-mail в настройках git). Файлы на месте."); }
