@@ -7,6 +7,7 @@ import type { Deps } from "../../apps/api/src/index.ts";
 import { ADMIN, T_OK, fakeClock, jpeg, seedImage, webp } from "../support/fixtures.ts";
 import { memoryStore } from "../support/memory-store.ts";
 import { freshDb } from "../support/sqlite-db.ts";
+import { brand } from "../../apps/web/lib/brand.ts";
 import { sha256Hex } from "../../apps/api/src/integrity/rules.ts";
 import { jpegHasGps, stripJpegGps } from "../../apps/api/src/uploads/validate.ts";
 import { registerImage, uploadOriginalSingle } from "../../apps/api/src/uploads/images.ts";
@@ -258,7 +259,7 @@ test("manual backup download returns the whole database as an attachment and is 
   const s = setup();
   await create(s.api, "p1");
   const r = await call(s.api, "GET", "/api/admin/backup/export");
-  assert.equal(r.status, 200); assert.match(r.headers.get("content-disposition")!, /attachment; filename="usta-backup-\d{4}-\d{2}-\d{2}\.json"/);
+  assert.equal(r.status, 200); assert.match(r.headers.get("content-disposition")!, new RegExp(`attachment; filename="${brand.id}-backup-[0-9]{4}-[0-9]{2}-[0-9]{2}[.]json"`));
   assert.equal(r.headers.get("cache-control"), "no-store");
   const text = await r.text(); assert.equal(sha256Hex(new TextEncoder().encode(text)), r.headers.get("x-backup-sha256"));
   assert.equal(JSON.parse(text).counts.projects, 1);

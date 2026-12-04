@@ -20,7 +20,7 @@ test("wrangler.jsonc is local-only: no account id, no routes, no remote bindings
   assert.notEqual(cfg.r2_buckets.find((b: { binding: string }) => b.binding === "ORIGINALS").bucket_name, cfg.r2_buckets.find((b: { binding: string }) => b.binding === "PUBLIC_IMAGES").bucket_name, "originals and public images must be separate buckets");
 });
 test(".gitignore keeps secrets, local state and backups out of Git", () => {
-  const g = read(".gitignore").split("\n");
+  const g = read(".gitignore").split(/\r?\n/);
   for (const must of [".dev.vars", ".env", ".wrangler/", "backups/", "node_modules/"]) assert.ok(g.includes(must), `${must} missing`);
 });
 test(".dev.vars.example contains only obviously fictional placeholders", () => {
