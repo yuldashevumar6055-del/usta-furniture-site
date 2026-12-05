@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { brand } from "@/lib/brand";
+import "@/components/fonts/classic";
+import "@/components/fonts/extra";
 import "./admin.css";
 
 export const metadata: Metadata = {

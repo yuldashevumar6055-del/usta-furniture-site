@@ -1,14 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { IBM_Plex_Sans_Arabic, Noto_Naskh_Arabic } from "next/font/google";
-import { MobileContactBar } from "@/components/mobile-contact-bar";
+import "@/components/fonts/arabic";
+import { arabicFontVars } from "@/lib/fonts";
 import { dirOf, isLocale, languageAlternates, LOCALES, siteCopy } from "@/lib/content";
 import { getBrand } from "@/lib/site-brand";
 
-// Arabic letters are not in the site's Latin/Cyrillic fonts. These two are only downloaded by the browser when a page
-// actually shows Arabic text (the font files cover the Arabic range only), so other languages do not pay for them.
-const arabicSans = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400", "500", "600"], variable: "--ar-sans", display: "swap", preload: false });
-const arabicSerif = Noto_Naskh_Arabic({ subsets: ["arabic"], weight: ["400", "500"], variable: "--ar-serif", display: "swap", preload: false });
+// Arabic letters are not in the site's Latin/Cyrillic fonts. Those font files are only downloaded by the browser when a
+// page actually shows Arabic text (each covers the Arabic range only), so other languages do not pay for them.
 
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
@@ -25,9 +23,9 @@ export default async function LocaleLayout({ children, params }: Readonly<{ chil
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   return (
-    <div lang={locale} dir={dirOf(locale)} className={`${arabicSans.variable} ${arabicSerif.variable}`}>
+    // The phone contact bar is part of each page (main site or workshop profile), so it shows that site's own contacts.
+    <div lang={locale} dir={dirOf(locale)} style={arabicFontVars}>
       {children}
-      <MobileContactBar locale={locale} />
     </div>
   );
 }

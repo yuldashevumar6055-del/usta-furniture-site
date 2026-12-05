@@ -5,7 +5,7 @@ import { copy, type Locale } from "@/lib/content";
 import type { SiteCategory, SiteProject } from "@/lib/site-data";
 import { ProjectCard } from "./project-card";
 
-export function ProjectFilter({ locale, projects, categories, initialCategory = "all" }: { locale: Locale; projects: SiteProject[]; categories: SiteCategory[]; initialCategory?: string }) {
+export function ProjectFilter({ locale, projects, categories, initialCategory = "all", handle }: { locale: Locale; projects: SiteProject[]; categories: SiteCategory[]; initialCategory?: string; handle?: string }) {
   const [active, setActive] = useState<string>(initialCategory);
   const t = copy[locale];
   const visible = useMemo(() => active === "all" ? projects : projects.filter((project) => project.category === active), [active, projects]);
@@ -23,7 +23,7 @@ export function ProjectFilter({ locale, projects, categories, initialCategory = 
         ))}
       </div>
       <div className="project-grid">
-        {visible.map((project) => <ProjectCard key={project.id} project={project} categories={categories} locale={locale} />)}
+        {visible.map((project) => <ProjectCard key={project.id} project={project} categories={categories} locale={locale} handle={handle} />)}
       </div>
     </>
   );

@@ -2,9 +2,9 @@ import type { Locale } from "@/lib/content";
 import { copy, getContactLinks } from "@/lib/content";
 import { getBrand } from "@/lib/site-brand";
 
-export async function ContactActions({ locale, compact = false }: { locale: Locale; compact?: boolean }) {
+export async function ContactActions({ locale, compact = false, handle }: { locale: Locale; compact?: boolean; handle?: string }) {
   const t = copy[locale];
-  const links = getContactLinks((await getBrand()).contacts);
+  const links = getContactLinks((await getBrand(handle)).contacts);
   const items: { label: string; value: string; href: string }[] = [];
   if (links.phone) items.push({ label: t.phone, value: links.phoneLabel, href: links.phone });
   if (links.telegram) items.push({ label: t.telegram, value: links.telegramLabel, href: links.telegram });

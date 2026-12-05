@@ -2,7 +2,7 @@
 // the owner's own values from "Site settings" in the admin panel are put on top of them (withSettings).
 // For another workshop nothing in the code changes: see docs/NEW-CLIENT.md.
 import data from "../brand/brand.json" with { type: "json" };
-import { PALETTES, type SiteSettings } from "./site-settings.ts";
+import { PALETTES, type FontChoice, type HeroChoice, type SiteSettings } from "./site-settings.ts";
 
 export type BrandLocale = keyof typeof data.texts;
 export interface BrandTexts {
@@ -21,6 +21,10 @@ export interface Brand {
   site: { title: string; description: string };
   colors: { site: Record<string, string>; home: Record<string, string> };
   texts: Record<BrandLocale, BrandTexts>;
+  /** Font pair (lib/fonts.ts); none: "classic". */
+  font?: FontChoice;
+  /** Top of the home page: the 3D show or the workshop's best photo; none: "3d". */
+  hero?: HeroChoice;
 }
 
 /** The standard values. Pages show getBrand() from lib/site-brand.ts, which also has the owner's settings. */
@@ -54,6 +58,9 @@ export function withSettings(base: Brand, s: SiteSettings): Brand {
       whatsapp: s.contacts?.whatsapp || base.contacts.whatsapp,
     },
     colors: s.palette ? PALETTES[s.palette] : base.colors,
+    // Added only when chosen, so empty settings leave the brand exactly as it was.
+    ...((s.font ?? base.font) ? { font: s.font ?? base.font } : {}),
+    ...((s.hero ?? base.hero) ? { hero: s.hero ?? base.hero } : {}),
     texts,
   };
 }

@@ -6,16 +6,19 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ApiError, api } from "@/lib/admin/api";
 import { settingsTexts } from "@/lib/admin/settings-texts";
 import { adminTexts, type AdminLang } from "@/lib/admin/texts";
-import { brand, brandTexts, withSettings } from "@/lib/brand";
-import { PALETTES, PALETTE_IDS, parseSiteSettings, SETTINGS_LOCALES, TEXT_FIELDS, type PaletteId, type SettingsLocale, type SiteSettings, type TextGroup } from "@/lib/site-settings";
+import template from "@/brand/template.json";
+import { brand as mainBrand, brandTexts, withSettings, type Brand, type BrandLocale } from "@/lib/brand";
+import { FONTS } from "@/lib/fonts";
+import { FONT_CHOICES, HERO_CHOICES, PALETTES, PALETTE_IDS, parseSiteSettings, SETTINGS_LOCALES, TEXT_FIELDS, type FontChoice, type HeroChoice, type PaletteId, type SettingsLocale, type SiteSettings, type TextGroup } from "@/lib/site-settings";
 
 interface Form {
-  logo: string; foundedYear: string; projectsDone: string; palette: PaletteId | "";
+  logo: string; foundedYear: string; projectsDone: string; palette: PaletteId | ""; font: FontChoice | ""; hero: HeroChoice | "";
   contacts: { phone: string; telegram: string; whatsapp: string };
   texts: Record<SettingsLocale, Record<string, string>>;
 }
 const toForm = (s: SiteSettings): Form => ({
   logo: s.logo ?? "", foundedYear: s.foundedYear ? String(s.foundedYear) : "", projectsDone: s.projectsDone ? String(s.projectsDone) : "", palette: s.palette ?? "",
+  font: s.font ?? "", hero: s.hero ?? "",
   contacts: { phone: s.contacts?.phone ?? "", telegram: s.contacts?.telegram ?? "", whatsapp: s.contacts?.whatsapp ?? "" },
   texts: Object.fromEntries(SETTINGS_LOCALES.map((l) => [l, { ...s.texts?.[l] }])) as Form["texts"],
 });
@@ -25,8 +28,16 @@ const toSettings = (f: Form): unknown => ({ ...f, foundedYear: numberOf(f.founde
 
 const GROUPS: TextGroup[] = ["hero", "about", "reasons", "steps", "contact", "search"];
 
-export function SiteSettingsView({ lang, onBack, onUnsaved, onSaved }: { lang: AdminLang; onBack: () => void; onUnsaved: (unsaved: boolean) => void; onSaved: (s: SiteSettings) => void }) {
+/** What a field shows when left empty: the main site's brand.json, or for a workshop profile the neutral template with its name. */
+function standardBrand(main: boolean, name: string): Brand {
+  if (main) return mainBrand;
+  const base = template as Brand;
+  return { ...base, logo: name, name: Object.fromEntries(Object.keys(base.name).map((l) => [l, name])) as Record<BrandLocale, string> };
+}
+
+export function SiteSettingsView({ lang, main, name, onBack, onUnsaved, onSaved }: { lang: AdminLang; main: boolean; name: string; onBack: () => void; onUnsaved: (unsaved: boolean) => void; onSaved: (s: SiteSettings) => void }) {
   const t = settingsTexts[lang], common = adminTexts[lang];
+  const brand = useMemo(() => standardBrand(main, name), [main, name]);
   const [form, setForm] = useState<Form | null>(null);
   const [saved, setSaved] = useState("");
   const [textLang, setTextLang] = useState<SettingsLocale>(lang);
@@ -67,7 +78,7 @@ export function SiteSettingsView({ lang, onBack, onUnsaved, onSaved }: { lang: A
     x.reasons.forEach((r, i) => { flat[`reason${i + 1}`] = r; });
     x.steps.forEach((s, i) => { flat[`step${i + 1}Title`] = s.title; flat[`step${i + 1}Text`] = s.text; });
     return flat;
-  }, [form?.logo, form?.foundedYear, form?.projectsDone, textLang]);
+  }, [form?.logo, form?.foundedYear, form?.projectsDone, textLang, brand]);
 
   if (!form) {
     return (
@@ -156,6 +167,30 @@ export function SiteSettingsView({ lang, onBack, onUnsaved, onSaved }: { lang: A
       <section className="adm-card">
         <h2>{t.colors}</h2>
         <div className="adm-cats">{swatch("", t.standard)}{PALETTE_IDS.map((id) => swatch(id, t.palettes[id]))}</div>
+      </section>
+
+      <section className="adm-card">
+        <h2>{t.font}</h2>
+        <div className="adm-cats">
+          {FONT_CHOICES.map((id) => {
+            const active = (form.font || "classic") === id;
+            return (
+              <button key={id} type="button" className={`adm-cat${active ? " is-active" : ""}`} aria-pressed={active} onClick={() => change(() => ({ font: id === "classic" ? "" : id }))}
+                style={{ fontFamily: `"${FONTS[id].display}", Georgia, serif` }}>{t.fonts[id]}</button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="adm-card">
+        <h2>{t.hero}</h2>
+        <div className="adm-cats">
+          {HERO_CHOICES.map((id) => {
+            const active = (form.hero || "3d") === id;
+            return <button key={id} type="button" className={`adm-cat${active ? " is-active" : ""}`} aria-pressed={active} onClick={() => change(() => ({ hero: id === "3d" ? "" : id }))}>{t.heroes[id]}</button>;
+          })}
+        </div>
+        <p className="adm-muted">{t.heroHint}</p>
       </section>
 
       <section className="adm-card">

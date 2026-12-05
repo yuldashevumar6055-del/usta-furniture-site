@@ -4,9 +4,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Locale } from "@/lib/content";
 import { copy } from "@/lib/content";
+import { siteBase } from "@/lib/site-path";
 import { LanguageSwitcher } from "./language-switcher";
 
-export function SiteHeader({ locale, logo, overlay = false }: { locale: Locale; logo: string; overlay?: boolean }) {
+/** `handle`: on a workshop profile, every link stays inside that profile. */
+export function SiteHeader({ locale, logo, overlay = false, handle }: { locale: Locale; logo: string; overlay?: boolean; handle?: string }) {
+  const base = siteBase(locale, handle);
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const t = copy[locale];
@@ -22,17 +25,17 @@ export function SiteHeader({ locale, logo, overlay = false }: { locale: Locale; 
   return (
     <header className={className}>
       <div className="header-inner">
-        <Link href={`/${locale}`} className="wordmark" aria-label={t.nav.home}>{logo}</Link>
+        <Link href={base} className="wordmark" aria-label={t.nav.home}>{logo}</Link>
         <button className="menu-toggle" type="button" aria-expanded={open} aria-controls="primary-navigation" aria-label={open ? t.menuClose : t.menuOpen} onClick={() => setOpen(!open)}>
           <span className={open ? "menu-icon is-open" : "menu-icon"} aria-hidden="true"><i /><i /></span>
         </button>
         <nav id="primary-navigation" className={open ? "primary-nav is-open" : "primary-nav"} aria-label={t.navLabel}>
-          <Link href={`/${locale}/projects`} onClick={() => setOpen(false)}>{t.nav.projects}</Link>
-          <Link href={`/${locale}#about`} onClick={() => setOpen(false)}>{t.nav.about}</Link>
-          <Link href={`/${locale}#contact`} onClick={() => setOpen(false)}>{t.nav.contact}</Link>
+          <Link href={`${base}/projects`} onClick={() => setOpen(false)}>{t.nav.projects}</Link>
+          <Link href={`${base}#about`} onClick={() => setOpen(false)}>{t.nav.about}</Link>
+          <Link href={`${base}#contact`} onClick={() => setOpen(false)}>{t.nav.contact}</Link>
         </nav>
         <LanguageSwitcher locale={locale} />
-        <Link className="header-cta" href={`/${locale}#contact`}>{t.startProject}</Link>
+        <Link className="header-cta" href={`${base}#contact`}>{t.startProject}</Link>
       </div>
     </header>
   );

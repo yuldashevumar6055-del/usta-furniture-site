@@ -1,0 +1,28 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { ProjectView } from "@/components/catalog-views";
+import { isLocale, LOCALES } from "@/lib/content";
+import { getSiteProject } from "@/lib/site-data";
+
+// Re-check the works every 60 s (Next.js needs a literal here; same value as REVALIDATE_SECONDS).
+export const revalidate = 60;
+
+type Params = Promise<{ locale: string; handle: string; slug: string }>;
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { locale, handle, slug } = await params;
+  if (!isLocale(locale)) return {};
+  const project = await getSiteProject(slug, handle);
+  if (!project) return {};
+  const path = `/w/${handle}/projects/${slug}`;
+  return {
+    title: project.title[locale],
+    alternates: { canonical: `/${locale}${path}`, languages: Object.fromEntries(LOCALES.map((l) => [l, `/${l}${path}`])) },
+  };
+}
+
+export default async function WorkshopProject({ params }: { params: Params }) {
+  const { locale, handle, slug } = await params;
+  if (!isLocale(locale)) notFound();
+  return <ProjectView locale={locale} handle={handle} slug={slug} />;
+}

@@ -26,9 +26,20 @@ function devToken(): string | null {
 }
 export const hasDevToken = () => devToken() !== null;
 
+const AS_KEY = "usta_admin_as";
+/** Developer only: the workshop whose panel this tab is working in (sent as x-workshop); null = the main site. */
+export function actingAs(): string | null {
+  try { return sessionStorage.getItem(AS_KEY); } catch { return null; }
+}
+export function setActingAs(handle: string | null): void {
+  try { if (handle) sessionStorage.setItem(AS_KEY, handle); else sessionStorage.removeItem(AS_KEY); } catch { /* stays as it was */ }
+}
+
 export class ApiError extends Error {
   /** On 401: which login the server expects ("password" or "access"). */
   login?: string;
+  /** On 401: workshop owners can log in with their page name and password. */
+  accounts?: boolean;
   constructor(public status: number, public code: string, message: string, public reasons: string[] = []) { super(message); }
 }
 
@@ -39,6 +50,8 @@ export async function api<T = unknown>(lang: AdminLang, method: string, path: st
   const isAdmin = path.startsWith("/api/admin/");
   const token = devToken();
   if (token && isAdmin) headers["x-dev-token"] = token;
+  const as = actingAs();
+  if (as && isAdmin) headers["x-workshop"] = as;
   let payload: BodyInit | undefined;
   if (body instanceof Uint8Array) { payload = body as Uint8Array<ArrayBuffer>; headers["content-type"] = "application/octet-stream"; }
   else if (body !== undefined) { payload = JSON.stringify(body); headers["content-type"] = "application/json"; }
@@ -56,13 +69,18 @@ export async function api<T = unknown>(lang: AdminLang, method: string, path: st
     const reasons = Array.isArray(data.reasons) ? (data.reasons as { message?: string }[]).map((r) => r.message ?? "").filter(Boolean) : [];
     const error = new ApiError(res.status, String(data.error ?? "error"), String(data.message ?? ""), reasons);
     if (typeof data.login === "string") error.login = data.login;
+    if (typeof data.accounts === "boolean") error.accounts = data.accounts;
     throw error;
   }
   return data as T;
 }
 
 // ---------- Shapes returned by apps/api/src/projects/queries.ts ----------
-export interface Category { id: number; slug: string; names: Record<string, string> }
+export interface Category { id: number; slug: string; names: Record<string, string>; works?: number }
+/** GET /api/admin/me */
+export interface Me { email: string; role: "platform" | "workshop"; workshop: { handle: string; name: string }; main: boolean; login: string }
+/** GET /api/admin/platform/workshops */
+export interface WorkshopRow { id: number; handle: string; name: string; status: "active" | "blocked"; created_at: string; phone: string | null; last_login_at: string | null; works: number; published: number }
 export interface Variant { width: number; format: string; url: string; status?: string }
 export interface ListedProject {
   id: string; slug: string; categoryId: number; featured: boolean; titles: { uz: string; ru: string };

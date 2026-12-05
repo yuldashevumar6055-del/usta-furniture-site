@@ -1,0 +1,3 @@
+// Where a site's pages live: the main site at /uz, /uz/projects…; a workshop profile at /uz/w/name, /uz/w/name/projects…
+// Every link inside a page is built from this, so a visitor of a profile never lands on another workshop's pages.
+export const siteBase = (locale: string, handle?: string) => (handle ? `/${locale}/w/${handle}` : `/${locale}`);

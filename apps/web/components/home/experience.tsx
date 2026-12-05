@@ -29,6 +29,11 @@ export interface HomeData {
   aboutPhoto: HomePhoto | null;
   craft: HomePhoto[];
   contacts: { phone: string; phoneLabel: string; telegram: string; telegramLabel: string; whatsapp: string };
+  /** Top of the page: "3d" — the furniture show; "photo" — `heroPhoto` (the workshop's best work) on a dark screen. */
+  hero: "3d" | "photo";
+  heroPhoto: HomePhoto | null;
+  /** Where this site's pages live: "/uz" for the main site, "/uz/w/name" for a workshop profile. */
+  base: string;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -44,12 +49,18 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const { contacts, logo, texts: t, copy: c } = data;
+  const photoHero = data.hero === "photo";
   // The giant name at the bottom of the page: sized for up to 4 letters, a longer name is scaled down to fit the width.
   const letters = [...logo].map((ch) => (ch === " " ? "\u00a0" : ch));
   const wordmarkStyle = letters.length > 4 ? { ["--fit" as string]: 4 / letters.length } : undefined;
 
   // If WebGL never starts, do not leave the visitor behind the loader.
-  useEffect(() => { const id = window.setTimeout(() => setReady(true), 7000); return () => window.clearTimeout(id); }, []);
+  // With a photo at the top there is no 3D scene to wait for.
+  useEffect(() => {
+    if (photoHero) { setReady(true); return; }
+    const id = window.setTimeout(() => setReady(true), 7000);
+    return () => window.clearTimeout(id);
+  }, [photoHero]);
 
   // The furniture show plays by itself as soon as the scene is ready: the visitor does not have to scroll to make it move.
   useEffect(() => {
@@ -57,6 +68,15 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
     if (!ready || !el) return;
     const q = gsap.utils.selector(el);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (photoHero) {
+      // Only the heading rises in; there is no furniture show to play.
+      const ctx = gsap.context(() => {
+        gsap.fromTo(".px-intro .px-line > span", { yPercent: 115 }, { yPercent: 0, duration: reduce ? 0 : 1.5, ease: "expo.out", stagger: 0.12, delay: 0.2 });
+        gsap.fromTo(".px-intro-actions", { autoAlpha: 0 }, { autoAlpha: 1, duration: reduce ? 0 : 1.2, delay: 0.8 });
+      }, root);
+      return () => ctx.revert();
+    }
 
     const { tl, marks } = buildShowTimeline(stage);
     const pieces = q(".px-piece");
@@ -82,7 +102,7 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
     // Visitors who asked for less motion get the finished room, without the loop.
     if (reduce) { tl.seek(marks[marks.length - 1].end - 0.5).pause(); showBuilt(); }
     else tl.play(0);    return () => { tl.kill(); ctx.revert(); };
-  }, [ready, stage]);
+  }, [ready, stage, photoHero]);
 
   useEffect(() => {
     const el = root.current;
@@ -185,7 +205,7 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
   if (contacts.telegram) contactItems.push({ label: c.telegram, value: contacts.telegramLabel, href: contacts.telegram });
   if (contacts.whatsapp) contactItems.push({ label: c.whatsapp, value: "WhatsApp", href: contacts.whatsapp });
 
-  const projectsHref = `/${locale}/projects`;
+  const projectsHref = `${data.base}/projects`;
   const navItems: [string, string][] = [["#about", t.nav.about], ["#craft", t.nav.craft], ["#contact", c.nav.contact]];
 
   return (
@@ -206,7 +226,9 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
         {/* 1. Self-playing furniture show, one screen high */}
         <section className="px-hero" id="top" aria-label={t.heroLine1 + " " + t.heroLine2}>
           <div className="px-stage">
-            <div className="px-canvas"><AssemblyScene night={data.night} stage={stage} unit={t.mm} rtl={dirOf(locale) === "rtl"} onReady={() => setReady(true)} /></div>
+            {photoHero
+              ? <div className="px-canvas px-hero-photo">{data.heroPhoto && <Photo photo={data.heroPhoto} sizes="100vw" eager />}</div>
+              : <div className="px-canvas"><AssemblyScene night={data.night} stage={stage} unit={t.mm} rtl={dirOf(locale) === "rtl"} onReady={() => setReady(true)} /></div>}
             <div className="px-vignette" aria-hidden="true" />
 
             <div className="px-intro">
@@ -221,20 +243,20 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
             </div>
 
             {/* name of the piece being assembled right now */}
-            <ol className="px-pieces">
+            {!photoHero && <ol className="px-pieces">
               {t.pieces.map((p, i) => (
                 <li className="px-piece" key={p.name}>
                   <span className="px-mono">{pad(i + 1)} / {pad(t.pieces.length)}</span>
                   <p className="px-piece-name">{p.name}</p>
                 </li>
               ))}
-            </ol>
+            </ol>}
 
-            <div className="px-ruler px-mono" aria-hidden="true">
+            {!photoHero && <div className="px-ruler px-mono" aria-hidden="true">
               <span className="px-ruler-label">{t.rulerLabel}</span>
               <div className="px-ruler-scale"><i className="px-ruler-fill" /></div>
               <span><b className="px-ruler-count">000</b> %</span>
-            </div>
+            </div>}
           </div>
         </section>
 

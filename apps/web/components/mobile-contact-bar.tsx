@@ -4,9 +4,9 @@ import { getBrand } from "@/lib/site-brand";
 
 // Phone-only bar fixed to the bottom of the screen (hidden on wider screens by CSS).
 // Shows only the contact links the owner configured; renders nothing when none are set.
-export async function MobileContactBar({ locale }: { locale: Locale }) {
+export async function MobileContactBar({ locale, handle }: { locale: Locale; handle?: string }) {
   const t = copy[locale];
-  const links = getContactLinks((await getBrand()).contacts);
+  const links = getContactLinks((await getBrand(handle)).contacts);
   const items: { label: string; href: string; external: boolean }[] = [];
   if (links.phone) items.push({ label: t.phone, href: links.phone, external: false });
   if (links.whatsapp) items.push({ label: t.whatsapp, href: links.whatsapp, external: true });

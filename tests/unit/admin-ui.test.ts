@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { slugCandidates, slugFromTitle } from "../../apps/web/lib/admin/slug.ts";
+import { completeTexts } from "../../apps/web/lib/admin/work-texts.ts";
 import { stripJpegGpsInBrowser } from "../../apps/web/lib/admin/jpeg-gps.ts";
 import { stripJpegGps } from "../../apps/api/src/uploads/validate.ts";
 import { sha256Hex } from "../../apps/api/src/integrity/rules.ts";
@@ -33,6 +34,18 @@ test("slug: Cyrillic is transliterated, empty or symbol-only titles still give a
 });
 test("slug: candidates for a taken slug are base, base-2, base-3, …", () => {
   assert.deepEqual(slugCandidates("oq-oshxona", 3), ["oq-oshxona", "oq-oshxona-2", "oq-oshxona-3"]);
+});
+
+// ---------- a work written in one language ----------
+test("work texts: one language is enough, the other copies it, an empty description becomes the title", () => {
+  const e = { title: "", description: "" };
+  assert.deepEqual(completeTexts({ uz: e, ru: { title: " Белая кухня ", description: "" } }, "ru"),
+    { uz: { title: "Белая кухня", description: "Белая кухня" }, ru: { title: "Белая кухня", description: "Белая кухня" } });
+  assert.deepEqual(completeTexts({ uz: { title: "Oq oshxona", description: "Ramkali fasad." }, ru: e }, "uz"),
+    { uz: { title: "Oq oshxona", description: "Ramkali fasad." }, ru: { title: "Oq oshxona", description: "Ramkali fasad." } });
+  // A real translation is kept as it is.
+  const both = { uz: { title: "Oq oshxona", description: "Oq." }, ru: { title: "Белая кухня", description: "Белая." } };
+  assert.deepEqual(completeTexts(both, "uz"), both);
 });
 
 // ---------- GPS removal in the browser == GPS removal on the server ----------

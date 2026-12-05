@@ -1,16 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ADMIN_API_URL, ApiError, api, captureDevToken, hasDevToken, thumbUrl } from "@/lib/admin/api";
-import type { Category, ListedProject, ProjectList } from "@/lib/admin/api";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { actingAs, ADMIN_API_URL, ApiError, api, captureDevToken, hasDevToken, setActingAs, thumbUrl } from "@/lib/admin/api";
+import type { Category, ListedProject, Me, ProjectList } from "@/lib/admin/api";
 import { brand } from "@/lib/brand";
+import { platformTexts } from "@/lib/admin/platform-texts";
 import { adminTexts, type AdminLang } from "@/lib/admin/texts";
 import { settingsTexts } from "@/lib/admin/settings-texts";
 import type { SiteSettings } from "@/lib/site-settings";
+import { AccountLogin, CategoriesView, PasswordView, siteAddress, WorkshopsView } from "./account-views";
 import { ProjectEditor } from "./project-editor";
 import { SiteSettingsView } from "./site-settings";
 
-type View = { name: "list" } | { name: "trash" } | { name: "settings" } | { name: "edit"; id: string | null };
+type Screen = "list" | "trash" | "settings" | "categories" | "password" | "workshops";
+type View = { name: Screen } | { name: "edit"; id: string | null };
+const SCREENS: Screen[] = ["trash", "settings", "categories", "password", "workshops"];
 type Auth = "checking" | "in" | "out" | "down" | "unconfigured";
 
 const LANG_KEY = "usta_admin_lang";
@@ -20,15 +24,11 @@ function viewFromUrl(): View {
   if (q.get("new")) return { name: "edit", id: null };
   const id = q.get("p");
   if (id && /^[\w-]{1,64}$/.test(id)) return { name: "edit", id };
-  if (q.get("trash")) return { name: "trash" };
-  if (q.get("settings")) return { name: "settings" };
-  return { name: "list" };
+  return { name: SCREENS.find((s) => q.get(s)) ?? "list" };
 }
 function urlFor(view: View): string {
   if (view.name === "edit") return view.id ? `/admin?p=${encodeURIComponent(view.id)}` : "/admin?new=1";
-  if (view.name === "trash") return "/admin?trash=1";
-  if (view.name === "settings") return "/admin?settings=1";
-  return "/admin";
+  return view.name === "list" ? "/admin" : `/admin?${view.name}=1`;
 }
 
 export function AdminApp() {
@@ -38,7 +38,10 @@ export function AdminApp() {
   const [view, setView] = useState<View>({ name: "list" });
   const [categories, setCategories] = useState<Category[]>([]);
   const [logo, setLogo] = useState(brand.logo);
-  const t = adminTexts[lang];
+  const [me, setMe] = useState<Me | null>(null);
+  /** Workshop owners can log in with their page name (the server has a session key). */
+  const [accounts, setAccounts] = useState(false);
+  const t = adminTexts[lang], p = platformTexts[lang];
   // "Site settings" has typed but not saved changes: ask before anything that would throw them away.
   const unsaved = useRef(false);
   const onUnsaved = useCallback((value: boolean) => { unsaved.current = value; }, []);
@@ -64,16 +67,24 @@ export function AdminApp() {
     if (unsaved.current) return; // only the language was switched: "checking" would close the form and lose the text
     setAuth("checking");
     try {
-      await api(lang, "GET", "/api/admin/me");
-      setCategories((await api<{ categories: Category[] }>(lang, "GET", "/api/public/categories")).categories);
+      const who = await api<Me>(lang, "GET", "/api/admin/me");
+      setMe(who);
+      // Only this workshop's own categories (each workshop has its own list).
+      setCategories((await api<{ categories: Category[] }>(lang, "GET", "/api/admin/categories")).categories);
       setAuth("in");
       // The name at the top of the panel; without it the standard one stays.
-      api<{ settings: SiteSettings }>(lang, "GET", "/api/admin/site").then((r) => setLogo(r.settings.logo ?? brand.logo)).catch(() => undefined);
+      const standardName = who.main ? brand.logo : who.workshop.name;
+      setLogo(standardName);
+      api<{ settings: SiteSettings }>(lang, "GET", "/api/admin/site").then((r) => setLogo(r.settings.logo ?? standardName)).catch(() => undefined);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) { setLoginMode(e.login ?? "access"); setAuth("out"); }
+      // The workshop the developer was helping no longer exists: back to their own panel.
+      if (e instanceof ApiError && e.status === 400 && actingAs()) { setActingAs(null); void checkAuthRef.current(); return; }
+      if (e instanceof ApiError && e.status === 401) { setLoginMode(e.login ?? "access"); setAccounts(Boolean(e.accounts)); setAuth("out"); }
       else setAuth("down");
     }
   }, [lang]);
+  const checkAuthRef = useRef(checkAuth);
+  checkAuthRef.current = checkAuth;
   useEffect(() => { void checkAuth(); }, [checkAuth]);
 
   const go = (next: View) => {
@@ -81,6 +92,21 @@ export function AdminApp() {
     history.pushState(null, "", urlFor(next));
     setView(next);
     window.scrollTo(0, 0);
+  };
+  /** Developer: work in another workshop's panel (or back to the main one with null). */
+  const actAs = (handle: string | null) => {
+    if (!mayLeave()) return;
+    setActingAs(handle);
+    history.pushState(null, "", urlFor({ name: "list" }));
+    setView({ name: "list" });
+    void checkAuth();
+  };
+  const owner = me?.role === "workshop";
+  const acting = me?.role === "platform" && actingAs() !== null;
+  const logout = () => {
+    if (!mayLeave()) return;
+    setActingAs(null);
+    void api(lang, "POST", "/api/admin/logout").finally(() => { setMe(null); setAuth("out"); });
   };
   const switchLang = () => {
     const next = lang === "uz" ? "ru" : "uz";
@@ -93,8 +119,8 @@ export function AdminApp() {
       <header className="adm-top">
         <button type="button" className="adm-brand" onClick={() => go({ name: "list" })}>{logo}</button>
         <div className="adm-top-actions">
-          {auth === "in" && loginMode === "password" && (
-            <button type="button" className="adm-lang" onClick={() => { if (mayLeave()) void api(lang, "POST", "/api/admin/logout").finally(() => setAuth("out")); }}>{t.logout}</button>
+          {auth === "in" && (loginMode === "password" || owner) && (
+            <button type="button" className="adm-lang" onClick={logout}>{t.logout}</button>
           )}
           <button type="button" className="adm-lang" onClick={switchLang}>{t.langSwitch}</button>
         </div>
@@ -105,9 +131,30 @@ export function AdminApp() {
         {auth === "down" && (
           <div className="adm-note"><p>{t.serverDown}</p><button type="button" className="adm-btn" onClick={() => void checkAuth()}>{t.retry}</button></div>
         )}
-        {auth === "out" && (loginMode === "password" ? <PasswordLogin lang={lang} onDone={() => void checkAuth()} /> : <Login lang={lang} />)}
-        {auth === "in" && view.name === "list" && <ProjectListView lang={lang} onOpen={(id) => go({ name: "edit", id })} onNew={() => go({ name: "edit", id: null })} onTrash={() => go({ name: "trash" })} onSettings={() => go({ name: "settings" })} />}
-        {auth === "in" && view.name === "settings" && <SiteSettingsView lang={lang} onBack={() => go({ name: "list" })} onUnsaved={onUnsaved} onSaved={(s) => setLogo(s.logo ?? brand.logo)} />}
+        {auth === "out" && (accounts
+          ? <AccountLogin lang={lang} shared={loginMode === "password"} register={new URLSearchParams(window.location.search).has("join")}
+              onDone={() => void checkAuth()} developer={loginMode === "password" ? undefined : <Login lang={lang} />} />
+          : loginMode === "password" ? <PasswordLogin lang={lang} onDone={() => void checkAuth()} /> : <Login lang={lang} />)}
+        {auth === "in" && acting && me && (
+          <div className="adm-note adm-acting" role="status"><p>{p.actingAs(me.workshop.name)}</p><button type="button" className="adm-btn" onClick={() => actAs(null)}>{p.stopActing}</button></div>
+        )}
+        {auth === "in" && view.name === "list" && (
+          <ProjectListView lang={lang} onOpen={(id) => go({ name: "edit", id })} onNew={() => go({ name: "edit", id: null })} onTrash={() => go({ name: "trash" })} onSettings={() => go({ name: "settings" })}>
+            <div className="adm-row adm-more">
+              <button type="button" className="adm-btn" onClick={() => go({ name: "categories" })}>{p.categories}</button>
+              {me && <a className="adm-btn" href={siteAddress(me.main ? null : me.workshop.handle, lang)} target="_blank" rel="noreferrer">{p.mySite}</a>}
+              {owner && <button type="button" className="adm-btn" onClick={() => go({ name: "password" })}>{p.password}</button>}
+              {me?.role === "platform" && !acting && <button type="button" className="adm-btn" onClick={() => go({ name: "workshops" })}>{p.workshops}</button>}
+            </div>
+          </ProjectListView>
+        )}
+        {auth === "in" && view.name === "settings" && me && (
+          <SiteSettingsView lang={lang} main={me.main} name={me.workshop.name} onBack={() => go({ name: "list" })} onUnsaved={onUnsaved}
+            onSaved={(s) => setLogo(s.logo ?? (me.main ? brand.logo : me.workshop.name))} />
+        )}
+        {auth === "in" && view.name === "categories" && <CategoriesView lang={lang} onBack={() => go({ name: "list" })} onChanged={setCategories} />}
+        {auth === "in" && view.name === "password" && <PasswordView lang={lang} onBack={() => go({ name: "list" })} />}
+        {auth === "in" && view.name === "workshops" && <WorkshopsView lang={lang} onBack={() => go({ name: "list" })} onManage={(handle) => actAs(handle)} />}
         {auth === "in" && view.name === "trash" && <TrashView lang={lang} onBack={() => go({ name: "list" })} />}
         {auth === "in" && view.name === "edit" && (
           <ProjectEditor
@@ -188,7 +235,7 @@ function statusOf(p: ListedProject, t: (typeof adminTexts)[AdminLang]) {
   return { text: t.notOnSite, cls: "is-off" };
 }
 
-function ProjectListView({ lang, onOpen, onNew, onTrash, onSettings }: { lang: AdminLang; onOpen: (id: string) => void; onNew: () => void; onTrash: () => void; onSettings: () => void }) {
+function ProjectListView({ lang, onOpen, onNew, onTrash, onSettings, children }: { lang: AdminLang; onOpen: (id: string) => void; onNew: () => void; onTrash: () => void; onSettings: () => void; children?: ReactNode }) {
   const t = adminTexts[lang];
   const [data, setData] = useState<ProjectList | null>(null);
   const [error, setError] = useState("");
@@ -201,6 +248,7 @@ function ProjectListView({ lang, onOpen, onNew, onTrash, onSettings }: { lang: A
     <section>
       <button type="button" className="adm-btn adm-btn-primary adm-btn-wide" onClick={onNew}>{t.addWork}</button>
       <button type="button" className="adm-btn adm-btn-wide adm-open-settings" onClick={onSettings}>{settingsTexts[lang].open}</button>
+      {children}
       <h1 className="adm-h1">{t.myWorks}</h1>
       {error && <p className="adm-error" role="alert">{error}</p>}
       {!data && !error && <p className="adm-muted">{t.loading}</p>}

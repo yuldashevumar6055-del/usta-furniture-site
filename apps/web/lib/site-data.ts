@@ -32,18 +32,24 @@ export interface SiteData { source: "api" | "built-in"; projects: SiteProject[];
 
 export const apiBase = () => (process.env.SITE_API_URL?.trim() ?? "").replace(/\/+$/, "");
 
+/** "?workshop=name" / "&workshop=name" for a workshop profile; "" for the main site (the API's default workshop). */
+export const workshopQuery = (handle: string | undefined, first = false) =>
+  handle ? `${first ? "?" : "&"}workshop=${encodeURIComponent(handle)}` : "";
+/** Profile names as the API accepts them (3–30 of a-z, 0-9, "-"). Anything else is not looked up at all. */
+export const isHandle = (value: string) => /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/.test(value);
+
 async function getJson<T>(path: string): Promise<T> {
   const res = await fetch(apiBase() + path, { next: { revalidate: REVALIDATE_SECONDS } });
   if (!res.ok) throw new Error(`site API ${path} -> HTTP ${res.status}`);
   return (await res.json()) as T;
 }
 
-interface ApiVariant { width: number; url: string }
+export interface ApiVariant { width: number; url: string }
 interface ApiListItem { id: string; slug: string; title: string; description: string; category: string; published_at?: string; featured?: boolean; cover: ApiVariant[] }
 interface ApiDetail { id: string; slug: string; title: string; description: string; category: string; images: { id: string; variants: ApiVariant[] }[] }
 interface ApiCategory { id: number; slug: string; names: Record<string, string> }
 
-function photoFromVariants(id: string, variants: ApiVariant[], alt: Record<Locale, string>): SitePhoto | null {
+export function photoFromVariants(id: string, variants: ApiVariant[], alt: Record<Locale, string>): SitePhoto | null {
   const sorted = [...variants].sort((a, b) => a.width - b.width);
   if (!sorted.length) return null;
   return { id, alt, src: sorted[sorted.length - 1].url, srcSet: sorted.map((v) => `${v.url} ${v.width}w`).join(", ") };
@@ -70,17 +76,18 @@ const newestFirst = (a: ApiListItem, b: ApiListItem) =>
   (b.published_at ?? "").localeCompare(a.published_at ?? "") || b.id.localeCompare(a.id);
 
 /** Published works of one language: one request per category (each category up to API_LIST_LIMIT), newest first. */
-async function listAll(lang: (typeof API_LOCALES)[number], cats: ApiCategory[]): Promise<ApiListItem[]> {
+async function listAll(lang: (typeof API_LOCALES)[number], cats: ApiCategory[], handle?: string): Promise<ApiListItem[]> {
   const lists = await Promise.all(cats.map((c) =>
-    getJson<{ projects: ApiListItem[] }>(`/api/public/projects?lang=${lang}&category=${c.slug}&limit=${API_LIST_LIMIT}`)));
+    getJson<{ projects: ApiListItem[] }>(`/api/public/projects?lang=${lang}&category=${c.slug}&limit=${API_LIST_LIMIT}${workshopQuery(handle)}`)));
   return lists.flatMap((l) => l.projects).sort(newestFirst);
 }
 
-/** All published works (newest first, as the API orders them) and the categories that have at least one work. */
-export const getSiteData = cache(async (): Promise<SiteData> => {
-  if (!apiBase()) return builtIn();
-  const cats = await getJson<{ categories: ApiCategory[] }>("/api/public/categories");
-  const [uz, ru] = await Promise.all(API_LOCALES.map((l) => listAll(l, cats.categories)));
+/** All published works (newest first, as the API orders them) and the categories that have at least one work.
+ * `handle`: a workshop profile (/w/name); without it the main site. Profiles exist only with the API. */
+export const getSiteData = cache(async (handle?: string): Promise<SiteData> => {
+  if (!apiBase()) return handle ? { source: "built-in", projects: [], categories: [] } : builtIn();
+  const cats = await getJson<{ categories: ApiCategory[] }>(`/api/public/categories${workshopQuery(handle, true)}`);
+  const [uz, ru] = await Promise.all(API_LOCALES.map((l) => listAll(l, cats.categories, handle)));
   const ruById = new Map(ru.map((p) => [p.id, p]));
   const projects: SiteProject[] = uz.map((p) => {
     const r = ruById.get(p.id);
@@ -89,7 +96,8 @@ export const getSiteData = cache(async (): Promise<SiteData> => {
     return { id: p.id, slug: p.slug, category: p.category, featured: Boolean(p.featured), title, description: both(p.description, r?.description), photos: cover ? [cover] : [] };
   });
   // Names: the site's own wording where it has one, otherwise the names stored with the category.
-  const known = new Map(builtInCategories.map((c) => [c.id as string, c]));
+  // A profile's categories are the workshop's own (it renames them itself), so only its stored names are used.
+  const known = new Map(handle ? [] : builtInCategories.map((c) => [c.id as string, c]));
   const categories = cats.categories
     .filter((c) => projects.some((p) => p.category === c.slug))
     .map((c) => {
@@ -101,11 +109,11 @@ export const getSiteData = cache(async (): Promise<SiteData> => {
 });
 
 /** One work with all its photos, or null. */
-export const getSiteProject = cache(async (slug: string): Promise<SiteProject | null> => {
-  if (!apiBase()) return builtIn().projects.find((p) => p.slug === slug) ?? null;
+export const getSiteProject = cache(async (slug: string, handle?: string): Promise<SiteProject | null> => {
+  if (!apiBase()) return handle ? null : builtIn().projects.find((p) => p.slug === slug) ?? null;
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return null;
   const details = await Promise.all(API_LOCALES.map(async (l) => {
-    const res = await fetch(`${apiBase()}/api/public/projects/${slug}?lang=${l}`, { next: { revalidate: REVALIDATE_SECONDS } });
+    const res = await fetch(`${apiBase()}/api/public/projects/${slug}?lang=${l}${workshopQuery(handle)}`, { next: { revalidate: REVALIDATE_SECONDS } });
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`site API project ${slug} -> HTTP ${res.status}`);
     return ((await res.json()) as { project: ApiDetail }).project;
@@ -116,7 +124,7 @@ export const getSiteProject = cache(async (slug: string): Promise<SiteProject | 
   const photos = uz.images
     .map((img, i) => photoFromVariants(img.id, img.variants, i === 0 ? title : numbered(title, i + 1)))
     .filter((p): p is SitePhoto => p !== null);
-  const list = await getSiteData();
+  const list = await getSiteData(handle);
   return { id: uz.id, slug: uz.slug, category: uz.category, featured: list.projects.find((p) => p.id === uz.id)?.featured ?? false, title, description: both(uz.description, ru?.description), photos };
 });
 
@@ -125,3 +133,14 @@ export function heroPhotoOf(data: SiteData): SitePhoto | null {
   const p = data.projects.find((x) => x.featured && x.photos.length) ?? data.projects.find((x) => x.photos.length);
   return p?.photos[0] ?? null;
 }
+
+export interface WorkshopCard { handle: string; name: string; works: number; cover: SitePhoto | null }
+/** Every workshop with at least one published work, most recently active first (empty without the API). */
+export const getWorkshopDirectory = cache(async (): Promise<WorkshopCard[]> => {
+  if (!apiBase()) return [];
+  const body = await getJson<{ workshops: { handle: string; name: string; works: number; cover: ApiVariant[] }[] }>("/api/public/workshops");
+  return body.workshops.map((w) => {
+    const alt = Object.fromEntries(LOCALES.map((l) => [l, w.name])) as Record<Locale, string>;
+    return { handle: w.handle, name: w.name, works: w.works, cover: photoFromVariants(`${w.handle}-cover`, w.cover, alt) };
+  });
+});

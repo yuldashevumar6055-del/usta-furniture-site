@@ -1,12 +1,13 @@
 // Wording of "Site settings" in the admin panel, in Uzbek and Russian.
-import type { SettingsLocale, TextGroup } from "../site-settings.ts";
+import type { FontChoice, HeroChoice, PaletteId, SettingsLocale, TextGroup } from "../site-settings.ts";
 import type { AdminLang } from "./texts.ts";
 
 interface SettingsTexts {
   open: string; title: string; hint: string;
   main: string; logo: string; logoHint: string; year: string; projects: string;
   contacts: string; contactsHint: string; phone: string; telegram: string; whatsapp: string; whatsappHint: string;
-  colors: string; standard: string; palettes: Record<"forest" | "navy" | "graphite" | "terracotta", string>;
+  colors: string; standard: string; palettes: Record<PaletteId, string>;
+  font: string; fonts: Record<FontChoice, string>; hero: string; heroes: Record<HeroChoice, string>; heroHint: string;
   texts: string; textsHint: string; optional: string;
   languages: Record<SettingsLocale, string>;
   groups: Record<TextGroup, string>;
@@ -20,7 +21,9 @@ export const settingsTexts: Record<AdminLang, SettingsTexts> = {
     hint: "Faqat o‘zgartirmoqchi bo‘lgan joyni to‘ldiring. Bo‘sh maydonda standart qiymat qoladi.",
     main: "Asosiy", logo: "Ustaxona nomi", logoHint: "Saytning yuqorisida ko‘rinadi, 20 ta belgigacha.", year: "Qaysi yildan ishlaysiz", projects: "Nechta loyiha bajarilgan",
     contacts: "Aloqa", contactsHint: "Bo‘sh qolsa, hozirgi aloqa ma’lumoti o‘zgarmaydi.", phone: "Telefon", telegram: "Telegram", whatsapp: "WhatsApp", whatsappHint: "Raqamni +998 bilan yozing.",
-    colors: "Sayt ranglari", standard: "Standart", palettes: { forest: "Yashil", navy: "Ko‘k", graphite: "Kulrang", terracotta: "Terrakota" },
+    colors: "Sayt ranglari", standard: "Standart", palettes: { forest: "Yashil", navy: "Ko‘k", graphite: "Kulrang", terracotta: "Terrakota", olive: "Zaytun", ocean: "Dengiz", burgundy: "Bordo", plum: "Olxo‘ri", amber: "Qahrabo", charcoal: "Ko‘mir", slate: "Shifer", cedar: "Kedr" },
+    font: "Shrift", fonts: { classic: "Klassik", elegant: "Nafis", modern: "Zamonaviy", warm: "Iliq", strict: "Qat’iy" },
+    hero: "Birinchi ekran", heroes: { "3d": "3D mebel namoyishi", photo: "Eng yaxshi ishingiz surati" }, heroHint: "Surat — bosh sahifada belgilangan ish (yoki eng yangisi).",
     texts: "Matnlar", textsHint: "Kulrang yozuv — saytdagi standart matn. O‘z matningizni yozsangiz, o‘zbekcha va ruschasini birga to‘ldiring.", optional: "Bu til ixtiyoriy.",
     languages: { uz: "O‘zbekcha", ru: "Ruscha", en: "Inglizcha", ar: "Arabcha" },
     groups: { hero: "Birinchi ekran", about: "Ustaxona haqida", reasons: "Afzalliklar", steps: "Ish bosqichlari", contact: "Aloqa bo‘limi", search: "Google uchun" },
@@ -39,7 +42,9 @@ export const settingsTexts: Record<AdminLang, SettingsTexts> = {
     hint: "Заполняйте только то, что хотите изменить. Где пусто, останется стандартное значение.",
     main: "Основное", logo: "Название мастерской", logoHint: "Видно вверху сайта, до 20 символов.", year: "С какого года работаете", projects: "Сколько проектов сделано",
     contacts: "Контакты", contactsHint: "Если оставить пустым, нынешний контакт не изменится.", phone: "Телефон", telegram: "Telegram", whatsapp: "WhatsApp", whatsappHint: "Напишите номер с +998.",
-    colors: "Цвета сайта", standard: "Стандартные", palettes: { forest: "Зелёные", navy: "Синие", graphite: "Серые", terracotta: "Терракота" },
+    colors: "Цвета сайта", standard: "Стандартные", palettes: { forest: "Зелёные", navy: "Синие", graphite: "Серые", terracotta: "Терракота", olive: "Оливковые", ocean: "Морские", burgundy: "Бордовые", plum: "Сливовые", amber: "Янтарные", charcoal: "Угольные", slate: "Сланцевые", cedar: "Кедровые" },
+    font: "Шрифт", fonts: { classic: "Классический", elegant: "Изящный", modern: "Современный", warm: "Тёплый", strict: "Строгий" },
+    hero: "Первый экран", heroes: { "3d": "3D-показ мебели", photo: "Фото лучшей работы" }, heroHint: "Фото — работа, отмеченная для главной страницы (или самая новая).",
     texts: "Тексты", textsHint: "Серым показан стандартный текст сайта. Если пишете свой, заполните его и по-узбекски, и по-русски.", optional: "Этот язык можно не заполнять.",
     languages: { uz: "Узбекский", ru: "Русский", en: "Английский", ar: "Арабский" },
     groups: { hero: "Первый экран", about: "О мастерской", reasons: "Преимущества", steps: "Этапы работы", contact: "Раздел «Контакты»", search: "Для Google" },

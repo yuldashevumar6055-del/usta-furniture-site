@@ -6,6 +6,7 @@ import type { AdminImage, AdminProject, Category } from "@/lib/admin/api";
 import { preparePhoto, uploadPhoto } from "@/lib/admin/photos";
 import type { PreparedPhoto, UploadState } from "@/lib/admin/photos";
 import { slugCandidates, slugFromTitle } from "@/lib/admin/slug";
+import { completeTexts } from "@/lib/admin/work-texts";
 import { adminTexts, type AdminLang } from "@/lib/admin/texts";
 
 type Texts = { uz: { title: string; description: string }; ru: { title: string; description: string } };
@@ -25,6 +26,9 @@ export function ProjectEditor({ lang, id, categories, onBack, onCreated }: {
   const [loading, setLoading] = useState(id !== null);
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [texts, setTexts] = useState<Texts>(EMPTY);
+  // The second language is shown only when the owner wants a translation (or the work already has a different one).
+  const [translate, setTranslate] = useState(false);
+  const other: AdminLang = lang === "uz" ? "ru" : "uz";
   const [featured, setFeatured] = useState(false);
   const [pending, setPending] = useState<Pending[]>([]);
   const [busy, setBusy] = useState("");
@@ -38,10 +42,12 @@ export function ProjectEditor({ lang, id, categories, onBack, onCreated }: {
     if (fillForm) {
       setCategoryId(p.categoryId);
       setFeatured(p.featured);
-      setTexts({
+      const loaded = {
         uz: { title: p.translations.uz?.title ?? "", description: p.translations.uz?.description ?? "" },
         ru: { title: p.translations.ru?.title ?? "", description: p.translations.ru?.description ?? "" },
-      });
+      };
+      setTexts(loaded);
+      setTranslate(loaded.uz.title !== loaded.ru.title || loaded.uz.description !== loaded.ru.description);
     }
   }, [lang]);
 
@@ -84,14 +90,14 @@ export function ProjectEditor({ lang, id, categories, onBack, onCreated }: {
   // ---------- Save: texts -> photos (one by one) -> publish ----------
   const save = async (publish: boolean) => {
     setMessage(null);
-    const textsOk = (["uz", "ru"] as const).every((l) => texts[l].title.trim() && texts[l].description.trim());
+    const textsOk = (["uz", "ru"] as const).some((l) => texts[l].title.trim());
     const problems = [
       ...(categoryId === null ? [t.needCategory] : []),
       ...(!textsOk ? [t.needTexts] : []),
       ...(publish && existing.length + pending.filter((p) => p.status !== "error" || p.prepared).length === 0 ? [t.needPhoto] : []),
     ];
     if (problems.length) { setMessage({ kind: "error", text: problems[0], list: problems.slice(1) }); return; }
-    const translations = { uz: { title: texts.uz.title.trim(), description: texts.uz.description.trim() }, ru: { title: texts.ru.title.trim(), description: texts.ru.description.trim() } };
+    const translations = completeTexts(translate ? texts : { ...texts, [other]: { title: "", description: "" } }, lang);
     try {
       setBusy(t.saving);
       let pid = projectId;
@@ -243,7 +249,8 @@ export function ProjectEditor({ lang, id, categories, onBack, onCreated }: {
 
       <div className="adm-card">
         <h2>{t.step3}</h2>
-        {(["uz", "ru"] as const).map((l) => (
+        <p className="adm-muted">{t.oneLanguageHint}</p>
+        {(translate ? [lang, other] : [lang]).map((l: AdminLang) => (
           <fieldset key={l} className="adm-fieldset" disabled={Boolean(busy)}>
             <legend>{l === "uz" ? t.uzBlock : t.ruBlock}</legend>
             <label>{t.titleLabel}
@@ -254,6 +261,7 @@ export function ProjectEditor({ lang, id, categories, onBack, onCreated }: {
             </label>
           </fieldset>
         ))}
+        <button type="button" className="adm-link" onClick={() => setTranslate(!translate)} disabled={Boolean(busy)}>{translate ? t.removeTranslation : t.addTranslation}</button>
         <label className="adm-check">
           <input type="checkbox" checked={featured} onChange={(e) => setFeatured(e.target.checked)} disabled={Boolean(busy)} />
           {t.featured}
