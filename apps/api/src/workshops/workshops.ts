@@ -13,6 +13,9 @@ export const MAIN_WORKSHOP_ID = 1;
 export const ACCOUNT_PASSWORD_MIN = 8;
 export const ACCOUNT_COOKIE = "usta_account";
 export const ACCOUNT_SESSION_SECONDS = 30 * 86400;
+/** Limits for one workshop (the main workshop has none), so nobody can fill the paid photo storage. */
+export const MAX_WORKS_PER_WORKSHOP = 100;
+export const MAX_PHOTOS_PER_WORK = 30;
 
 /** Who is making an admin request, and which workshop the request may touch. */
 export interface Scope {
@@ -23,7 +26,7 @@ export interface Scope {
   /** The developer: may see every workshop, block them, reset passwords, export the database. */
   platform: boolean;
 }
-export interface WorkshopRow { id: number; handle: string; name: string; status: "active" | "blocked"; settings: string; created_at: string; updated_at: string }
+export interface WorkshopRow { id: number; handle: string; name: string; status: "active" | "blocked"; settings: string; created_at: string; updated_at: string; approved_at: string | null }
 
 // ---------- Handle (the address of the profile) ----------
 const HANDLE = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/;
@@ -45,20 +48,33 @@ export function handleFromName(name: string): string {
 // ---------- Reading ----------
 export const workshopById = (db: Db, id: number) => db.first<WorkshopRow>("SELECT * FROM workshops WHERE id = ?", [id]);
 export const workshopByHandle = (db: Db, handle: string) => db.first<WorkshopRow>("SELECT * FROM workshops WHERE handle = ?", [handle]);
-/** A workshop visitors may see: it exists and is not blocked. */
+/** A workshop visitors may see: it exists, is not blocked, and the developer approved it (migrations/0009). */
 export async function visibleWorkshop(db: Db, handle: string): Promise<WorkshopRow | null> {
   if (!HANDLE.test(handle)) return null;
   const w = await workshopByHandle(db, handle);
-  return w && w.status === "active" ? w : null;
+  return w && w.status === "active" && w.approved_at ? w : null;
 }
 
 /** Workshops that have at least one work on the site, for the public directory (newest work first). */
-export async function listPublicWorkshops(db: Db, limit = 200) {
+export async function listPublicWorkshops(db: Db, limit = 500) {
   return db.all<{ id: number; handle: string; name: string; settings: string; works: number; last_published: string }>(
     `SELECT w.id, w.handle, w.name, w.settings, COUNT(p.id) AS works, MAX(p.published_at) AS last_published
        FROM workshops w JOIN public_projects p ON p.workshop_id = w.id
-      WHERE w.status = 'active'
+      WHERE w.status = 'active' AND w.approved_at IS NOT NULL
       GROUP BY w.id ORDER BY last_published DESC, w.id LIMIT ?`, [limit]);
+}
+
+// ---------- Limits ----------
+/** A new work would go over the workshop's limit (the main workshop has none). */
+export async function worksLimitReached(db: Db, workshopId: number): Promise<boolean> {
+  if (workshopId === MAIN_WORKSHOP_ID) return false;
+  const r = await db.first<{ n: number }>("SELECT COUNT(*) AS n FROM projects WHERE workshop_id = ? AND deleted_at IS NULL", [workshopId]);
+  return (r?.n ?? 0) >= MAX_WORKS_PER_WORKSHOP;
+}
+/** A new photo would go over the per-work limit. */
+export async function photosLimitReached(db: Db, projectId: string): Promise<boolean> {
+  const r = await db.first<{ n: number }>("SELECT COUNT(*) AS n FROM images WHERE project_id = ?", [projectId]);
+  return (r?.n ?? 0) >= MAX_PHOTOS_PER_WORK;
 }
 
 // ---------- Ownership checks (used before every request that names an id) ----------
@@ -188,7 +204,20 @@ export function registrationProblems(r: Registration): string[] {
 }
 
 /** Creates the workshop, its owner's account and the starter categories in one step. */
-export async function registerWorkshop(db: Db, clock: Clock, newId: () => string, r: Registration): Promise<{ ok: true; workshopId: number; accountId: string } | { ok: false; reasons: string[] }> {
+// ---------- Recovery code ----------
+// Shown to the owner once (at registration, or when they ask for a new one). With it the owner sets a new password
+// without the developer. Only its hash is stored; using it replaces it with a new one.
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+export function newRecoveryCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const chars = [...bytes].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
+  return chars.match(/.{4}/g)!.join("-");
+}
+/** "abcd efgh-…" as typed -> "ABCD-EFGH-…" (spaces, dashes and case do not matter). */
+export const normalizeRecoveryCode = (code: string) =>
+  (code.toUpperCase().replace(/[^A-Z2-9]/g, "").match(/.{1,4}/g) ?? []).join("-");
+
+export async function registerWorkshop(db: Db, clock: Clock, newId: () => string, r: Registration): Promise<{ ok: true; workshopId: number; accountId: string; recoveryCode: string } | { ok: false; reasons: string[] }> {
   const problems = registrationProblems(r);
   if (problems.length) return { ok: false, reasons: problems };
   if (await workshopByHandle(db, r.handle)) return { ok: false, reasons: ["handle_taken"] };
@@ -204,8 +233,10 @@ export async function registerWorkshop(db: Db, clock: Clock, newId: () => string
   }
   const w = (await workshopByHandle(db, r.handle))!;
   const accountId = newId();
+  const recoveryCode = newRecoveryCode();
   const stmts: Stmt[] = [
-    { sql: "INSERT INTO accounts (id, workshop_id, password_hash, phone, created_at) VALUES (?, ?, ?, ?, ?)", params: [accountId, w.id, await hashPassword(r.password), r.phone.trim(), now] },
+    { sql: "INSERT INTO accounts (id, workshop_id, password_hash, phone, created_at, recovery_hash) VALUES (?, ?, ?, ?, ?, ?)",
+      params: [accountId, w.id, await hashPassword(r.password), r.phone.trim(), now, await hashPassword(recoveryCode)] },
   ];
   for (const [i, c] of STARTER_CATEGORIES.entries()) {
     const made = await categoryStmts(db, clock, w.id, w.handle, { uz: c.uz, ru: c.ru }, c.key);
@@ -216,14 +247,13 @@ export async function registerWorkshop(db: Db, clock: Clock, newId: () => string
   stmts.push(auditStmt(clock, `account:${w.handle}`, "workshop.register", "workshop", w.handle));
   try { await db.batch(stmts); }
   catch (e) { await db.run("DELETE FROM workshops WHERE id = ?", [w.id]); throw e; }
-  return { ok: true, workshopId: w.id, accountId };
+  return { ok: true, workshopId: w.id, accountId, recoveryCode };
 }
 
-export interface AccountRow { id: string; workshop_id: number; password_hash: string; handle: string; name: string; status: string }
-const accountByHandle = (db: Db, handle: string) => db.first<AccountRow>(
-  "SELECT a.id, a.workshop_id, a.password_hash, w.handle, w.name, w.status FROM accounts a JOIN workshops w ON w.id = a.workshop_id WHERE w.handle = ?", [handle]);
-const accountById = (db: Db, id: string) => db.first<AccountRow>(
-  "SELECT a.id, a.workshop_id, a.password_hash, w.handle, w.name, w.status FROM accounts a JOIN workshops w ON w.id = a.workshop_id WHERE a.id = ?", [id]);
+export interface AccountRow { id: string; workshop_id: number; password_hash: string; recovery_hash: string; handle: string; name: string; status: string; approved_at: string | null }
+const ACCOUNT_SQL = "SELECT a.id, a.workshop_id, a.password_hash, a.recovery_hash, w.handle, w.name, w.status, w.approved_at FROM accounts a JOIN workshops w ON w.id = a.workshop_id";
+const accountByHandle = (db: Db, handle: string) => db.first<AccountRow>(`${ACCOUNT_SQL} WHERE w.handle = ?`, [handle]);
+const accountById = (db: Db, id: string) => db.first<AccountRow>(`${ACCOUNT_SQL} WHERE a.id = ?`, [id]);
 
 /** Checks the login. The same answer for an unknown name and a wrong password, so names cannot be probed. */
 export async function loginAccount(db: Db, clock: Clock, login: string, password: string): Promise<{ ok: true; account: AccountRow } | { ok: false; reason: "bad_password" | "account_blocked" }> {
@@ -273,8 +303,8 @@ export const clearedAccountCookie = () => `${ACCOUNT_COOKIE}=; Path=/; HttpOnly;
 
 // ---------- Developer panel ----------
 export async function listAllWorkshops(db: Db) {
-  return db.all<{ id: number; handle: string; name: string; status: string; created_at: string; phone: string | null; last_login_at: string | null; works: number; published: number }>(
-    `SELECT w.id, w.handle, w.name, w.status, w.created_at, a.phone, a.last_login_at,
+  return db.all<{ id: number; handle: string; name: string; status: string; created_at: string; approved_at: string | null; has_account: number; phone: string | null; last_login_at: string | null; works: number; published: number }>(
+    `SELECT w.id, w.handle, w.name, w.status, w.created_at, w.approved_at, (a.id IS NOT NULL) AS has_account, a.phone, a.last_login_at,
             (SELECT COUNT(*) FROM projects p WHERE p.workshop_id = w.id AND p.deleted_at IS NULL) AS works,
             (SELECT COUNT(*) FROM public_projects p WHERE p.workshop_id = w.id) AS published
        FROM workshops w LEFT JOIN accounts a ON a.workshop_id = w.id
@@ -312,4 +342,72 @@ export async function changeOwnPassword(db: Db, clock: Clock, scope: Scope, curr
     auditStmt(clock, scope.actor, "account.password_change", "workshop", scope.handle),
   ]);
   return { ok: true as const, account: { id: account.id, password_hash: hash } };
+}
+
+/** The developer lets a new workshop's page be shown on the site. */
+export async function approveWorkshop(db: Db, clock: Clock, actor: Actor, handle: string) {
+  const w = await workshopByHandle(db, handle);
+  if (!w) return { ok: false as const, reason: "not_found" };
+  if (w.approved_at) return { ok: true as const };
+  const now = iso(clock);
+  await db.batch([
+    { sql: "UPDATE workshops SET approved_at = ?, updated_at = ? WHERE id = ?", params: [now, now, w.id] },
+    auditStmt(clock, actor, "workshop.approve", "workshop", handle),
+  ]);
+  return { ok: true as const };
+}
+
+/** A forgotten password: the owner's page name and recovery code set a new password. The used code is replaced by a new
+ * one (returned, to show once). The same answer for an unknown name and a wrong code. */
+export async function recoverAccount(db: Db, clock: Clock, login: string, code: string, password: string) {
+  if (password.length < ACCOUNT_PASSWORD_MIN || password.length > 256) return { ok: false as const, reason: "password_short" };
+  const handle = login.trim().toLowerCase().replace(/^@/, "");
+  const account = HANDLE.test(handle) ? await accountByHandle(db, handle) : null;
+  const normalized = normalizeRecoveryCode(code);
+  if (!account || !account.recovery_hash || !(await verifyPassword(normalized, account.recovery_hash))) return { ok: false as const, reason: "bad_recovery_code" };
+  if (account.status !== "active") return { ok: false as const, reason: "account_blocked" };
+  const hash = await hashPassword(password);
+  const recoveryCode = newRecoveryCode();
+  await db.batch([
+    { sql: "UPDATE accounts SET password_hash = ?, recovery_hash = ? WHERE id = ?", params: [hash, await hashPassword(recoveryCode), account.id] },
+    auditStmt(clock, `account:${account.handle}`, "account.password_recover", "workshop", account.handle),
+  ]);
+  return { ok: true as const, account: { id: account.id, password_hash: hash }, recoveryCode };
+}
+
+/** The owner asks for a new recovery code (needs the current password); the old code stops working. */
+export async function renewRecoveryCode(db: Db, clock: Clock, scope: Scope, current: string) {
+  const account = await accountByHandle(db, scope.handle);
+  if (!account || !(await verifyPassword(current, account.password_hash))) return { ok: false as const, reason: "bad_password" };
+  const recoveryCode = newRecoveryCode();
+  await db.batch([
+    { sql: "UPDATE accounts SET recovery_hash = ? WHERE id = ?", params: [await hashPassword(recoveryCode), account.id] },
+    auditStmt(clock, scope.actor, "account.recovery_renew", "workshop", scope.handle),
+  ]);
+  return { ok: true as const, recoveryCode };
+}
+
+/** The owner closes their page (needs the current password): it disappears from the site, its works go to the trash
+ * (removed for good after 30 days, like any deleted work), and the login is deleted. The name stays taken. */
+export async function deleteOwnWorkshop(db: Db, clock: Clock, scope: Scope, current: string) {
+  if (scope.workshopId === MAIN_WORKSHOP_ID) return { ok: false as const, reason: "main_workshop" };
+  const account = await accountByHandle(db, scope.handle);
+  if (!account || !(await verifyPassword(current, account.password_hash))) return { ok: false as const, reason: "bad_password" };
+  const now = iso(clock);
+  await db.batch([
+    { sql: "UPDATE projects SET deleted_at = ?, updated_at = ? WHERE workshop_id = ? AND deleted_at IS NULL", params: [now, now, scope.workshopId] },
+    { sql: "UPDATE workshops SET status = 'blocked', settings = '{}', updated_at = ? WHERE id = ?", params: [now, scope.workshopId] },
+    { sql: "DELETE FROM accounts WHERE id = ?", params: [account.id] },
+    auditStmt(clock, scope.actor, "workshop.delete_own", "workshop", scope.handle),
+  ]);
+  return { ok: true as const };
+}
+
+// ---------- The workshop's own inbox ----------
+export async function listWorkshopInquiries(db: Db, workshopId: number, limit = 100) {
+  return db.all<{ id: string; created_at: string; name: string; phone: string; message: string; project_id: string | null; seen_at: string | null }>(
+    "SELECT id, created_at, name, phone, message, project_id, seen_at FROM inquiries WHERE workshop_id = ? ORDER BY created_at DESC LIMIT ?", [workshopId, limit]);
+}
+export async function markInquiriesSeen(db: Db, clock: Clock, workshopId: number) {
+  await db.run("UPDATE inquiries SET seen_at = ? WHERE workshop_id = ? AND seen_at IS NULL", [iso(clock), workshopId]);
 }

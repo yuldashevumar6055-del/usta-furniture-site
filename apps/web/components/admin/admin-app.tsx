@@ -8,13 +8,13 @@ import { platformTexts } from "@/lib/admin/platform-texts";
 import { adminTexts, type AdminLang } from "@/lib/admin/texts";
 import { settingsTexts } from "@/lib/admin/settings-texts";
 import type { SiteSettings } from "@/lib/site-settings";
-import { AccountLogin, CategoriesView, PasswordView, siteAddress, WorkshopsView } from "./account-views";
+import { AccountLogin, CategoriesView, InquiriesView, PasswordView, siteAddress, WorkshopsView } from "./account-views";
 import { ProjectEditor } from "./project-editor";
 import { SiteSettingsView } from "./site-settings";
 
-type Screen = "list" | "trash" | "settings" | "categories" | "password" | "workshops";
+type Screen = "list" | "trash" | "settings" | "categories" | "password" | "workshops" | "inquiries";
 type View = { name: Screen } | { name: "edit"; id: string | null };
-const SCREENS: Screen[] = ["trash", "settings", "categories", "password", "workshops"];
+const SCREENS: Screen[] = ["trash", "settings", "categories", "password", "workshops", "inquiries"];
 type Auth = "checking" | "in" | "out" | "down" | "unconfigured";
 
 const LANG_KEY = "usta_admin_lang";
@@ -41,6 +41,9 @@ export function AdminApp() {
   const [me, setMe] = useState<Me | null>(null);
   /** Workshop owners can log in with their page name (the server has a session key). */
   const [accounts, setAccounts] = useState(false);
+  /** New messages from the contact form, and whether the page still shows the standard texts. */
+  const [unseen, setUnseen] = useState(0);
+  const [noTexts, setNoTexts] = useState(false);
   const t = adminTexts[lang], p = platformTexts[lang];
   // "Site settings" has typed but not saved changes: ask before anything that would throw them away.
   const unsaved = useRef(false);
@@ -75,7 +78,11 @@ export function AdminApp() {
       // The name at the top of the panel; without it the standard one stays.
       const standardName = who.main ? brand.logo : who.workshop.name;
       setLogo(standardName);
-      api<{ settings: SiteSettings }>(lang, "GET", "/api/admin/site").then((r) => setLogo(r.settings.logo ?? standardName)).catch(() => undefined);
+      api<{ settings: SiteSettings }>(lang, "GET", "/api/admin/site").then((r) => {
+        setLogo(r.settings.logo ?? standardName);
+        setNoTexts(!who.main && !r.settings.texts);
+      }).catch(() => undefined);
+      api<{ unseen: number }>(lang, "GET", "/api/admin/inquiries").then((r) => setUnseen(r.unseen)).catch(() => undefined);
     } catch (e) {
       // The workshop the developer was helping no longer exists: back to their own panel.
       if (e instanceof ApiError && e.status === 400 && actingAs()) { setActingAs(null); void checkAuthRef.current(); return; }
@@ -83,6 +90,9 @@ export function AdminApp() {
       else setAuth("down");
     }
   }, [lang]);
+  // The browser tab shows this panel's own name, not the main site's.
+  useEffect(() => { document.title = `${logo} — ${lang === "ru" ? "управление" : "boshqaruv"}`; }, [logo, lang]);
+  const markSeen = useCallback(() => setUnseen(0), []);
   const checkAuthRef = useRef(checkAuth);
   checkAuthRef.current = checkAuth;
   useEffect(() => { void checkAuth(); }, [checkAuth]);
@@ -138,9 +148,14 @@ export function AdminApp() {
         {auth === "in" && acting && me && (
           <div className="adm-note adm-acting" role="status"><p>{p.actingAs(me.workshop.name)}</p><button type="button" className="adm-btn" onClick={() => actAs(null)}>{p.stopActing}</button></div>
         )}
+        {auth === "in" && me && !me.main && !me.approved && view.name === "list" && <p className="adm-note" role="status">{p.pendingNote}</p>}
+        {auth === "in" && noTexts && view.name === "list" && (
+          <div className="adm-note"><p>{p.textsReminder}</p><button type="button" className="adm-btn" onClick={() => go({ name: "settings" })}>{p.textsButton}</button></div>
+        )}
         {auth === "in" && view.name === "list" && (
           <ProjectListView lang={lang} onOpen={(id) => go({ name: "edit", id })} onNew={() => go({ name: "edit", id: null })} onTrash={() => go({ name: "trash" })} onSettings={() => go({ name: "settings" })}>
             <div className="adm-row adm-more">
+              <button type="button" className={`adm-btn${unseen ? " adm-btn-primary" : ""}`} onClick={() => go({ name: "inquiries" })}>{p.inquiries(unseen)}</button>
               <button type="button" className="adm-btn" onClick={() => go({ name: "categories" })}>{p.categories}</button>
               {me && <a className="adm-btn" href={siteAddress(me.main ? null : me.workshop.handle, lang)} target="_blank" rel="noreferrer">{p.mySite}</a>}
               {owner && <button type="button" className="adm-btn" onClick={() => go({ name: "password" })}>{p.password}</button>}
@@ -150,10 +165,14 @@ export function AdminApp() {
         )}
         {auth === "in" && view.name === "settings" && me && (
           <SiteSettingsView lang={lang} main={me.main} name={me.workshop.name} onBack={() => go({ name: "list" })} onUnsaved={onUnsaved}
-            onSaved={(s) => setLogo(s.logo ?? (me.main ? brand.logo : me.workshop.name))} />
+            onSaved={(s) => { setLogo(s.logo ?? (me.main ? brand.logo : me.workshop.name)); setNoTexts(!me.main && !s.texts); }} />
         )}
         {auth === "in" && view.name === "categories" && <CategoriesView lang={lang} onBack={() => go({ name: "list" })} onChanged={setCategories} />}
-        {auth === "in" && view.name === "password" && <PasswordView lang={lang} onBack={() => go({ name: "list" })} />}
+        {auth === "in" && view.name === "password" && (
+          <PasswordView lang={lang} onBack={() => go({ name: "list" })}
+            onClosed={() => { setMe(null); setAuth("out"); history.replaceState(null, "", urlFor({ name: "list" })); setView({ name: "list" }); }} />
+        )}
+        {auth === "in" && view.name === "inquiries" && <InquiriesView lang={lang} onBack={() => go({ name: "list" })} onSeen={markSeen} />}
         {auth === "in" && view.name === "workshops" && <WorkshopsView lang={lang} onBack={() => go({ name: "list" })} onManage={(handle) => actAs(handle)} />}
         {auth === "in" && view.name === "trash" && <TrashView lang={lang} onBack={() => go({ name: "list" })} />}
         {auth === "in" && view.name === "edit" && (
@@ -162,6 +181,7 @@ export function AdminApp() {
             lang={lang}
             id={view.id}
             categories={categories}
+            handle={me && !me.main ? me.workshop.handle : undefined}
             onBack={() => go({ name: "list" })}
             onCreated={(id) => { history.replaceState(null, "", urlFor({ name: "edit", id })); }}
           />

@@ -1,6 +1,8 @@
 import type { Locale } from "@/lib/content";
 import { copy, getContactLinks } from "@/lib/content";
+import Link from "next/link";
 import { getBrand } from "@/lib/site-brand";
+import { siteBase } from "@/lib/site-path";
 
 export async function ContactActions({ locale, compact = false, handle }: { locale: Locale; compact?: boolean; handle?: string }) {
   const t = copy[locale];
@@ -9,6 +11,8 @@ export async function ContactActions({ locale, compact = false, handle }: { loca
   if (links.phone) items.push({ label: t.phone, value: links.phoneLabel, href: links.phone });
   if (links.telegram) items.push({ label: t.telegram, value: links.telegramLabel, href: links.telegram });
   if (links.whatsapp) items.push({ label: t.whatsapp, value: "WhatsApp", href: links.whatsapp });
+  // A workshop profile always has its contact form (the inquiry goes to the workshop's admin panel).
+  if (!items.length && handle) return <div className={compact ? "contact-actions is-compact" : "contact-actions"}><Link href={`${siteBase(locale, handle)}#contact`}><small>{t.contactLabel}</small><span>{t.startProject}</span></Link></div>;
   if (!items.length) return <p className={compact ? "contact-missing is-compact" : "contact-missing"}>{t.contactMissing}</p>;
   return (
     <div className={compact ? "contact-actions is-compact" : "contact-actions"}>

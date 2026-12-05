@@ -30,12 +30,14 @@ function setup() {
     const res = await api.fetch(new Request(B + path, { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) }));
     return { status: res.status, body: (await res.json().catch(() => ({}))) as any, cookie: (res.headers.get("set-cookie") ?? "").split(";")[0], headers: res.headers };
   };
-  const register = async (r = OWNER) => {
+  const developer = async () => (await call("POST", "/api/admin/login", { body: { password: ADMIN_PASSWORD } })).cookie;
+  /** A new workshop; `approve` (default): the developer lets its page be shown, as after checking it. */
+  const register = async (r = OWNER, approve = true) => {
     const res = await call("POST", "/api/admin/register", { body: r });
     assert.equal(res.status, 201, JSON.stringify(res.body));
+    if (approve) assert.equal((await call("POST", `/api/admin/platform/workshops/${r.handle}/approve`, { cookie: await developer(), body: {} })).status, 200);
     return res.cookie;
   };
-  const developer = async () => (await call("POST", "/api/admin/login", { body: { password: ADMIN_PASSWORD } })).cookie;
   return { db, clock, originals, publicStore, call, register, developer };
 }
 /** A work with one photo, published, owned by whoever `cookie` belongs to. */
@@ -263,4 +265,91 @@ test("logout ends both kinds of login", async () => {
   const res = await s.call("POST", "/api/admin/logout", { cookie });
   const all = res.headers.getSetCookie();
   assert.ok(all.some((c) => /^usta_account=;.*Max-Age=0/.test(c)) && all.some((c) => /^usta_admin=;.*Max-Age=0/.test(c)));
+});
+
+// ---------- platform safety (migrations/0009) ----------
+test("a new page waits for the developer: not on the site or in the directory until approved", async () => {
+  const s = setup();
+  const cookie = await s.register(OWNER, false);
+  await publishedWork(s, cookie, "p-wait");
+  assert.equal((await s.call("GET", "/api/admin/me", { cookie })).body.approved, false);
+  assert.equal((await s.call("GET", "/api/public/site?workshop=art-mebel")).status, 404);
+  assert.deepEqual((await s.call("GET", "/api/public/workshops")).body.workshops.map((w: { handle: string }) => w.handle), []);
+  const dev = await s.developer();
+  assert.equal((await s.call("GET", "/api/admin/platform/workshops", { cookie: dev })).body.workshops[1].approved_at, null);
+  assert.equal((await s.call("POST", "/api/admin/platform/workshops/art-mebel/approve", { cookie, body: {} })).status, 403, "an owner cannot approve itself");
+  assert.equal((await s.call("POST", "/api/admin/platform/workshops/art-mebel/approve", { cookie: dev, body: {} })).status, 200);
+  assert.equal((await s.call("GET", "/api/public/site?workshop=art-mebel")).status, 200);
+  assert.deepEqual((await s.call("GET", "/api/public/workshops")).body.workshops.map((w: { handle: string }) => w.handle), ["art-mebel"]);
+});
+
+test("recovery code: shown once at registration, sets a new password, then is replaced; a wrong code changes nothing", async () => {
+  const s = setup();
+  const res = await s.call("POST", "/api/admin/register", { body: OWNER });
+  const code: string = res.body.recoveryCode;
+  assert.match(code, /^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/);
+  const wrong = await s.call("POST", "/api/admin/recover", { body: { login: "art-mebel", code: "AAAA-AAAA-AAAA-AAAA", password: "fictional-new-pass" } });
+  assert.equal(wrong.status, 401);
+  assert.equal((await s.call("POST", "/api/admin/recover", { body: { login: "nobody-here", code, password: "fictional-new-pass" } })).status, 401, "unknown name: same answer");
+  // Typed in small letters with spaces: still accepted.
+  const ok = await s.call("POST", "/api/admin/recover", { body: { login: "Art-Mebel", code: code.toLowerCase().replace(/-/g, " "), password: "fictional-new-pass" } });
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.notEqual(ok.body.recoveryCode, code);
+  assert.equal((await s.call("GET", "/api/admin/me", { cookie: ok.cookie })).status, 200, "logged in after recovery");
+  assert.equal((await s.call("GET", "/api/admin/me", { cookie: res.cookie })).status, 401, "old sessions end");
+  assert.equal((await s.call("POST", "/api/admin/login", { body: { login: "art-mebel", password: "fictional-new-pass" } })).status, 200);
+  assert.equal((await s.call("POST", "/api/admin/recover", { body: { login: "art-mebel", code, password: "fictional-other-pass" } })).status, 401, "a used code no longer works");
+  // A new code on request (needs the password); the previous one stops working.
+  const renewed = await s.call("POST", "/api/admin/account/recovery", { cookie: ok.cookie, body: { current: "fictional-new-pass" } });
+  assert.equal(renewed.status, 200);
+  assert.equal((await s.call("POST", "/api/admin/recover", { body: { login: "art-mebel", code: ok.body.recoveryCode, password: "fictional-x-pass" } })).status, 401);
+  assert.equal((await s.call("POST", "/api/admin/account/recovery", { cookie: ok.cookie, body: { current: "wrong-password" } })).status, 401);
+});
+
+test("an owner closes the page: gone from the site, works in the trash, login deleted; the developer sees it", async () => {
+  const s = setup();
+  const cookie = await s.register();
+  await publishedWork(s, cookie, "p-close");
+  assert.equal((await s.call("POST", "/api/admin/account/delete", { cookie, body: { current: "wrong-password" } })).status, 401);
+  assert.equal((await s.call("GET", "/api/public/site?workshop=art-mebel")).status, 200, "a wrong password changes nothing");
+  const closed = await s.call("POST", "/api/admin/account/delete", { cookie, body: { current: OWNER.password } });
+  assert.equal(closed.status, 200);
+  assert.equal((await s.call("GET", "/api/public/site?workshop=art-mebel")).status, 404);
+  assert.equal((await s.call("GET", "/api/admin/me", { cookie })).status, 401);
+  assert.equal((await s.call("POST", "/api/admin/login", { body: { login: "art-mebel", password: OWNER.password } })).status, 401);
+  assert.ok(s.db && (await s.call("GET", "/api/public/projects/slug-p-close?lang=uz&workshop=art-mebel")).status === 404);
+  const row = (await s.call("GET", "/api/admin/platform/workshops", { cookie: await s.developer() })).body.workshops[1];
+  assert.deepEqual([row.status, row.has_account], ["blocked", 0]);
+  assert.equal((await s.call("POST", "/api/admin/account/delete", { cookie: await s.developer(), body: { current: "x" } })).status, 403, "the developer has no own page to close");
+});
+
+test("limits: at most 30 photos per work and 100 works per workshop (the main workshop has no work limit)", async () => {
+  const s = setup();
+  const cookie = await s.register();
+  const cats = (await s.call("GET", "/api/admin/categories", { cookie })).body.categories;
+  const make = (id: string, c = cookie) => s.call("POST", "/api/admin/projects", { cookie: c, body: { id, categoryId: cats[0].id, slug: `w-${id}`, translations: T_OK } });
+  assert.equal((await make("first")).status, 201);
+  const photo = (n: number) => s.call("POST", "/api/admin/images", { cookie, body: { projectId: "first", name: `p${n}.jpg`, size: 1000, sha256: n.toString(16).padStart(64, "0"), kind: "single" } });
+  for (let n = 0; n < 30; n++) assert.equal((await photo(n)).status, 201, `photo ${n}`);
+  const over = await photo(30);
+  assert.equal(over.status, 409); assert.equal(over.body.error, "too_many_photos");
+  for (let n = 1; n < 100; n++) assert.equal((await make(`w${n}`)).status, 201, `work ${n}`);
+  const tooMany = await make("w100");
+  assert.equal(tooMany.status, 409); assert.equal(tooMany.body.error, "too_many_works");
+});
+
+test("inquiries from a workshop's page go to its own inbox, never to the main workshop's Telegram or panel", async () => {
+  const s = setup();
+  const cookie = await s.register();
+  const send = (path: string, id: string) => s.call("POST", path, { body: { clientRequestId: `req-${id}-0000`, name: "Fictional Client", phone: "+998 00 000 00 09", message: "Shkaf kerak", lang: "uz" } });
+  assert.equal((await send("/api/public/inquiries?workshop=art-mebel", "a")).status, 201);
+  assert.equal((await send("/api/public/inquiries?workshop=nobody-here", "b")).status, 404);
+  const inbox = await s.call("GET", "/api/admin/inquiries", { cookie });
+  assert.equal(inbox.body.inquiries.length, 1); assert.equal(inbox.body.unseen, 1);
+  assert.equal(inbox.body.inquiries[0].name, "Fictional Client");
+  assert.equal((await s.call("GET", "/api/admin/inquiries", { cookie: await s.developer() })).body.inquiries.length, 0, "the main workshop does not see it");
+  const due = await s.db.all<{ n: number }>("SELECT COUNT(*) AS n FROM inquiries WHERE workshop_id = 1");
+  assert.equal(due[0].n, 0);
+  assert.equal((await s.call("POST", "/api/admin/inquiries/seen", { cookie, body: {} })).status, 200);
+  assert.equal((await s.call("GET", "/api/admin/inquiries", { cookie })).body.unseen, 0);
 });

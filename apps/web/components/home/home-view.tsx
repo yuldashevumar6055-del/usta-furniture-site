@@ -9,8 +9,8 @@ import { MobileContactBar } from "@/components/mobile-contact-bar";
 import { getContactLinks, siteCopy, type Locale } from "@/lib/content";
 import { fontVars } from "@/lib/fonts";
 import { getBrand } from "@/lib/site-brand";
-import { getSiteData, heroPhotoOf, type SitePhoto, type SiteProject } from "@/lib/site-data";
-import { siteBase } from "@/lib/site-path";
+import { apiBase, getSiteData, heroPhotoOf, type SitePhoto, type SiteProject } from "@/lib/site-data";
+import { PROFILE_LOCALES, siteBase } from "@/lib/site-path";
 
 const ratioOf = (photo: SitePhoto) => (photo.width && photo.height ? `${photo.width} / ${photo.height}` : "4 / 3");
 const toPhoto = (photo: SitePhoto, locale: Locale): HomePhoto => ({ src: photo.src, srcSet: photo.srcSet, alt: photo.alt[locale], ratio: ratioOf(photo) });
@@ -48,9 +48,11 @@ export async function HomeView({ locale, handle }: { locale: Locale; handle?: st
     logo: brand.logo, night: brand.colors.home.night, texts: homeCopy(locale, brand), copy: siteCopy(locale, brand),
     works, aboutPhoto, craft,
     contacts: { phone: links.phone, phoneLabel: links.phoneLabel, telegram: links.telegram, telegramLabel: links.telegramLabel, whatsapp: links.whatsapp },
-    hero: brand.hero ?? "3d",
+    // "Photo" with no work on the site yet would be an empty dark screen: the 3D show is used until there is one.
+    hero: top ? brand.hero ?? "3d" : "3d",
     heroPhoto: top ? toPhoto(top, locale) : null,
     base,
+    ...(handle ? { inquiryUrl: `${apiBase()}/api/public/inquiries?workshop=${handle}`, languages: [...PROFILE_LOCALES] } : {}),
   };
   return (
     <>

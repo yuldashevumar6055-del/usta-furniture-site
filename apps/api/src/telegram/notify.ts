@@ -2,7 +2,7 @@ import type { Clock, Db } from "../ports.ts";
 import { iso } from "../ports.ts";
 
 // ---------- Inquiries ----------
-export interface InquiryInput { clientRequestId?: string; name?: string; phone?: string; message?: string; lang?: string; projectId?: string | null; website?: string }
+export interface InquiryInput { clientRequestId?: string; name?: string; phone?: string; message?: string; lang?: string; projectId?: string | null; website?: string; workshopId?: number }
 export type InquiryResult = { ok: true; id: string; duplicate: boolean; discarded?: boolean } | { ok: false; errors: string[] };
 
 export function validateInquiry(i: InquiryInput): string[] {
@@ -27,8 +27,8 @@ export async function createInquiry(db: Db, clock: Clock, input: InquiryInput, n
   const existing = await findInquiryByRequestId(db, input.clientRequestId!);
   if (existing) return { ok: true, id: existing, duplicate: true };
   const id = newId(); const now = iso(clock);
-  const inserted = await db.run("INSERT INTO inquiries (id, client_request_id, created_at, name, phone, message, lang, project_id, notify_next_at) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(client_request_id) DO NOTHING",
-    [id, input.clientRequestId, now, input.name!.trim(), input.phone!.trim(), input.message!.trim(), input.lang, input.projectId ?? null, now]);
+  const inserted = await db.run("INSERT INTO inquiries (id, client_request_id, created_at, name, phone, message, lang, project_id, notify_next_at, workshop_id) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(client_request_id) DO NOTHING",
+    [id, input.clientRequestId, now, input.name!.trim(), input.phone!.trim(), input.message!.trim(), input.lang, input.projectId ?? null, now, input.workshopId ?? 1]);
   if (inserted.changes === 0) {
     const duplicate = await findInquiryByRequestId(db, input.clientRequestId!);
     if (duplicate) return { ok: true, id: duplicate, duplicate: true };
@@ -56,7 +56,8 @@ export function formatInquiryMessage(i: { id: string; name: string; phone: strin
 // ---------- Outbox ----------
 export interface TelegramConfig { token: string; chatId: string; fetch: typeof fetch; apiBase?: string; timeoutMs?: number; leaseMs?: number }
 export const backoffMs = (attempts: number) => Math.min(30_000 * 2 ** Math.max(attempts - 1, 0), 3_600_000);
-const DUE = "notify_status IN ('pending','blocked') AND notify_next_at <= ? AND (notify_lease_until IS NULL OR notify_lease_until <= ?)";
+// Only the main workshop's inquiries go to its Telegram chat; other workshops read theirs in their own admin panel.
+const DUE = "workshop_id = 1 AND notify_status IN ('pending','blocked') AND notify_next_at <= ? AND (notify_lease_until IS NULL OR notify_lease_until <= ?)";
 
 type Row = { id: string; name: string; phone: string; message: string; created_at: string; notify_attempts: number; notify_ambiguous: number };
 

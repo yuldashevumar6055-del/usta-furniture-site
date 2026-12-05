@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CatalogView } from "@/components/catalog-views";
-import { copy, isLocale, LOCALES } from "@/lib/content";
+import { copy, isLocale } from "@/lib/content";
+import { PROFILE_LOCALES } from "@/lib/site-path";
 
 // Re-check the works every 60 s (Next.js needs a literal here; same value as REVALIDATE_SECONDS).
 export const revalidate = 60;
@@ -14,7 +15,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const path = `/w/${handle}/projects`;
   return {
     title: copy[locale].projectsTitle,
-    alternates: { canonical: `/${locale}${path}`, languages: Object.fromEntries(LOCALES.map((l) => [l, `/${l}${path}`])) },
+    alternates: { canonical: `/${locale}${path}`, languages: Object.fromEntries(PROFILE_LOCALES.map((l) => [l, `/${l}${path}`])) },
   };
 }
 

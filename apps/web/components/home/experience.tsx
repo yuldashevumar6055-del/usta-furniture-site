@@ -34,7 +34,20 @@ export interface HomeData {
   heroPhoto: HomePhoto | null;
   /** Where this site's pages live: "/uz" for the main site, "/uz/w/name" for a workshop profile. */
   base: string;
+  /** Workshop profile: the contact form sends the inquiry to the workshop's own inbox in its admin panel (this address).
+   * Without it (main site) the message opens in WhatsApp or Telegram as before. */
+  inquiryUrl?: string;
+  /** Languages this site is shown in (the language switcher offers only these). */
+  languages?: Locale[];
 }
+
+/** Wording of the form when it sends the inquiry itself (workshop profiles). */
+const SEND_TEXTS: Record<Locale, { send: string; sending: string; note: string; sent: string; failed: string }> = {
+  uz: { send: "Yuborish", sending: "Yuborilmoqda…", note: "Xabaringiz ustaxonaga yuboriladi, ular siz bilan bog‘lanadi.", sent: "Rahmat! Xabaringiz yuborildi, ustaxona tez orada bog‘lanadi.", failed: "Yuborib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring." },
+  ru: { send: "Отправить", sending: "Отправляем…", note: "Сообщение уйдёт мастерской, она свяжется с вами.", sent: "Спасибо! Сообщение отправлено, мастерская скоро свяжется с вами.", failed: "Не удалось отправить. Попробуйте ещё раз чуть позже." },
+  en: { send: "Send", sending: "Sending…", note: "Your message goes to the workshop; they will contact you.", sent: "Thank you! Your message was sent; the workshop will contact you soon.", failed: "Could not send. Please try again a little later." },
+  ar: { send: "إرسال", sending: "جارٍ الإرسال…", note: "ستصل رسالتك إلى الورشة وستتواصل معك.", sent: "شكرًا! تم إرسال رسالتك وستتواصل معك الورشة قريبًا.", failed: "تعذّر الإرسال. حاول مرة أخرى بعد قليل." },
+};
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -48,6 +61,9 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
   const stage = useMemo(createStage, []);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
+  const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const send = SEND_TEXTS[locale];
   const { contacts, logo, texts: t, copy: c } = data;
   const photoHero = data.hero === "photo";
   // The giant name at the bottom of the page: sized for up to 4 letters, a longer name is scaled down to fit the width.
@@ -183,15 +199,31 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
     };
   }, [stage]);
 
-  // Same behaviour as the old inquiry form: nothing is sent by the site; the message opens in WhatsApp or Telegram.
+  // Main site: as the old inquiry form, nothing is sent by the site; the message opens in WhatsApp or Telegram.
+  // Workshop profile: the inquiry is sent to the workshop's own inbox (its admin panel shows it).
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError("");
-    const form = new FormData(e.currentTarget);
+    const formEl = e.currentTarget;
+    const form = new FormData(formEl);
     const name = String(form.get("name") ?? "").trim();
     const phone = String(form.get("phone") ?? "").trim();
     const message = String(form.get("message") ?? "").trim();
     if (!name || !phone || !message) { setError(t.formRequired); return; }
+    if (data.inquiryUrl) {
+      if (sending) return;
+      setSending(true);
+      const body = { clientRequestId: crypto.randomUUID(), name, phone, message, lang: locale, website: String(form.get("website") ?? "") };
+      fetch(data.inquiryUrl, { method: "POST", headers: { "content-type": "application/json", "x-lang": locale === "uz" ? "uz" : "ru" }, body: JSON.stringify(body) })
+        .then(async (res) => {
+          if (res.ok) { setSent(true); formEl.reset(); return; }
+          const answer = (await res.json().catch(() => ({}))) as { message?: string; errors?: { message?: string }[] };
+          setError(answer.errors?.map((x) => x.message).filter(Boolean).join(" ") || answer.message || send.failed);
+        })
+        .catch(() => setError(send.failed))
+        .finally(() => setSending(false));
+      return;
+    }
     const text = encodeURIComponent(`${name}\n${phone}\n${message}`);
     const url = contacts.whatsapp
       ? `${contacts.whatsapp}?text=${text}`
@@ -217,7 +249,7 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
         <a className="px-logo" href="#top" aria-label={c.nav.home}>{logo}</a>
         <nav className="px-nav" aria-label={t.menu}>{navItems.map(([href, label]) => <a key={href} href={href}>{label}</a>)}</nav>
         <div className="px-header-right">
-          <LanguageSwitcher locale={locale} className="px-langs" />
+          <LanguageSwitcher locale={locale} className="px-langs" locales={data.languages} />
           <Link className="px-header-projects" href={projectsHref}>{t.nav.works}</Link>
         </div>
       </header>
@@ -350,15 +382,18 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
                       ))}
                     </ul>
                   )
-                  : <p className="px-form-note">{c.contactMissing}</p>}
+                  : !data.inquiryUrl && <p className="px-form-note">{c.contactMissing}</p>}
               </div>
               <form className="px-form" onSubmit={submit}>
                 <label><span>{c.formName}</span><input name="name" autoComplete="name" maxLength={100} required /></label>
                 <label><span>{c.formPhone}</span><input name="phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={32} required /></label>
                 <label><span>{c.formMessage}</span><textarea name="message" rows={3} maxLength={2000} required /></label>
+                {/* Left empty by people; bots that fill every field are ignored by the server. */}
+                {data.inquiryUrl && <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="px-trap" />}
                 {error && <p className="px-form-error" role="alert">{error}</p>}
-                <button className="px-btn px-btn-brass" type="submit">{c.formSend}</button>
-                <p className="px-form-note">{t.formNote}</p>
+                {sent && <p className="px-form-note" role="status">{send.sent}</p>}
+                <button className="px-btn px-btn-brass" type="submit" disabled={sending}>{data.inquiryUrl ? (sending ? send.sending : send.send) : c.formSend}</button>
+                <p className="px-form-note">{data.inquiryUrl ? send.note : t.formNote}</p>
               </form>
             </div>
             <div className="px-wordmark" aria-hidden="true" style={wordmarkStyle}>{letters.map((letter, i) => <span key={i}>{letter}</span>)}</div>

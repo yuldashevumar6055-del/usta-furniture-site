@@ -2,21 +2,26 @@
 // colours and fonts. An unknown or blocked name is "page not found"; the main workshop's own name leads to the main site.
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { getWorkshopDirectory } from "@/lib/site-data";
+import { isProfileLocale, PROFILE_LOCALES } from "@/lib/site-path";
 import "@/components/fonts/classic";
 import "@/components/fonts/extra";
 import { brandCss } from "@/lib/brand";
-import { isLocale, LOCALES, siteCopy } from "@/lib/content";
+import { isLocale, siteCopy } from "@/lib/content";
 import { fontVars } from "@/lib/fonts";
 import { getBrand, getWorkshop, mainHandle } from "@/lib/site-brand";
 
 type Params = Promise<{ locale: string; handle: string }>;
 
-// No profile is built in advance: each is made on its first visit and then kept and refreshed like the main site's pages.
-export function generateStaticParams() {
-  return [];
+// The home pages of the workshops already on the site are built in advance, so their first visitor does not wait;
+// a new one is made on its first visit. All are kept and refreshed like the main site's pages.
+export async function generateStaticParams({ params }: { params: { locale: string } }) {
+  if (!isProfileLocale(params.locale)) return [];
+  const [workshops, main] = await Promise.all([getWorkshopDirectory(), mainHandle()]);
+  return workshops.filter((w) => w.handle !== main).map((w) => ({ handle: w.handle }));
 }
 
-const profileAlternates = (handle: string) => Object.fromEntries(LOCALES.map((l) => [l, `/${l}/w/${handle}`]));
+const profileAlternates = (handle: string) => Object.fromEntries(PROFILE_LOCALES.map((l) => [l, `/${l}/w/${handle}`]));
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { locale, handle } = await params;
@@ -35,6 +40,8 @@ export default async function WorkshopLayout({ children, params }: Readonly<{ ch
   const { locale, handle } = await params;
   if (!isLocale(locale)) notFound();
   if (handle === (await mainHandle())) redirect(`/${locale}`);
+  // Profiles are in Uzbek and Russian (see PROFILE_LOCALES): English and Arabic visitors go to the Russian page.
+  if (!isProfileLocale(locale)) redirect(`/ru/w/${handle}`);
   if (!(await getWorkshop(handle))) notFound();
   const brand = await getBrand(handle);
   return (

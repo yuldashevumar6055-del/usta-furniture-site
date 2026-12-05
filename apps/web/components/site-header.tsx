@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Locale } from "@/lib/content";
 import { copy } from "@/lib/content";
-import { siteBase } from "@/lib/site-path";
+import { PROFILE_LOCALES, siteBase } from "@/lib/site-path";
 import { LanguageSwitcher } from "./language-switcher";
 
 /** `handle`: on a workshop profile, every link stays inside that profile. */
@@ -34,7 +34,7 @@ export function SiteHeader({ locale, logo, overlay = false, handle }: { locale: 
           <Link href={`${base}#about`} onClick={() => setOpen(false)}>{t.nav.about}</Link>
           <Link href={`${base}#contact`} onClick={() => setOpen(false)}>{t.nav.contact}</Link>
         </nav>
-        <LanguageSwitcher locale={locale} />
+        <LanguageSwitcher locale={locale} locales={handle ? PROFILE_LOCALES : undefined} />
         <Link className="header-cta" href={`${base}#contact`}>{t.startProject}</Link>
       </div>
     </header>

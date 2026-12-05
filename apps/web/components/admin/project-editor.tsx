@@ -17,8 +17,11 @@ type Message = { kind: "ok" | "error"; text: string; list?: string[] } | null;
 const EMPTY: Texts = { uz: { title: "", description: "" }, ru: { title: "", description: "" } };
 let pendingCounter = 0;
 
-export function ProjectEditor({ lang, id, categories, onBack, onCreated }: {
+export function ProjectEditor({ lang, id, categories, onBack, onCreated, handle }: {
   lang: AdminLang; id: string | null; categories: Category[]; onBack: () => void; onCreated: (id: string) => void;
+  /** A workshop profile's handle: its works' addresses start with it, so two workshops never compete for one address
+   * (the site shows the address without it: /w/name/projects/white-kitchen). Undefined for the main site. */
+  handle?: string;
 }) {
   const t = adminTexts[lang];
   const [projectId, setProjectId] = useState<string | null>(id);
@@ -103,7 +106,7 @@ export function ProjectEditor({ lang, id, categories, onBack, onCreated }: {
       let pid = projectId;
       if (!pid) {
         // New work: the web address is made from the Uzbek title; if it is taken, "-2", "-3", … is added.
-        for (const slug of slugCandidates(slugFromTitle(translations.uz.title))) {
+        for (const slug of slugCandidates(handle ? `${handle}-${slugFromTitle(translations.uz.title)}` : slugFromTitle(translations.uz.title))) {
           try {
             pid = (await api<{ id: string }>(lang, "POST", "/api/admin/projects", { categoryId, slug, featured, translations })).id;
             break;

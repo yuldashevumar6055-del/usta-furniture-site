@@ -74,7 +74,7 @@ test("HTTP: correct password sets a secure session cookie that opens the admin A
   assert.equal(res.headers.get("cache-control"), "no-store");
   const me = await api.fetch(req("GET", "/api/admin/me", { cookie: cookieOf(res) }));
   assert.equal(me.status, 200);
-  assert.deepEqual(await me.json(), { email: "admin", role: "platform", workshop: { handle: "usta", name: "USTA" }, main: true, login: "password" });
+  assert.deepEqual(await me.json(), { email: "admin", role: "platform", workshop: { handle: "usta", name: "USTA" }, main: true, approved: true, login: "password" });
   assert.equal((await db.first<{ n: number }>("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'auth.login'"))!.n, 1);
   const out = await api.fetch(req("POST", "/api/admin/logout", { cookie: cookieOf(res) }));
   assert.match(out.headers.get("set-cookie") ?? "", /usta_admin=;.*Max-Age=0/);

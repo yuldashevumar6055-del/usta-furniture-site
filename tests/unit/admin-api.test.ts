@@ -80,7 +80,7 @@ test("update of a project in the trash is refused until it is restored", async (
 // ---------- Admin reads ----------
 test("admin can read who is logged in, the project list by status with counts, and one full project", async () => {
   const s = setup();
-  assert.deepEqual(await (await call(s.api, "GET", "/api/admin/me")).json(), { email: ADMIN, role: "platform", workshop: { handle: "usta", name: "USTA" }, main: true, login: "dev" });
+  assert.deepEqual(await (await call(s.api, "GET", "/api/admin/me")).json(), { email: ADMIN, role: "platform", workshop: { handle: "usta", name: "USTA" }, main: true, approved: true, login: "dev" });
   await create(s.api, "draft1"); await create(s.api, "pub1"); await create(s.api, "trash1");
   await seedImage(s.deps, "pub1", "img-pub1");
   assert.equal((await call(s.api, "POST", "/api/admin/projects/pub1/publish")).status, 200);

@@ -57,6 +57,7 @@ html.lenis { scroll-behavior: auto !important; }
 .px-canvas { position: absolute; inset: 0; }
 .px-canvas canvas { display: block; }
 /* "Photo" choice in Site settings: the workshop's best work fills the first screen, darkened so the heading stays readable. */
+.px-trap { position: absolute; left: -10000px; width: 1px; height: 1px; opacity: 0; }
 .px-hero-photo img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .58; }
 .px-nogl { position: absolute; inset: 0; background: url("/images/projects/38866.webp") center / cover; opacity: .5; }
 /* The lit room is light: darken the bottom (heading, buttons), the top (menu) and the right edge (caption) so the text stays readable. */

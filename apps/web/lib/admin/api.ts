@@ -78,9 +78,9 @@ export async function api<T = unknown>(lang: AdminLang, method: string, path: st
 // ---------- Shapes returned by apps/api/src/projects/queries.ts ----------
 export interface Category { id: number; slug: string; names: Record<string, string>; works?: number }
 /** GET /api/admin/me */
-export interface Me { email: string; role: "platform" | "workshop"; workshop: { handle: string; name: string }; main: boolean; login: string }
+export interface Me { email: string; role: "platform" | "workshop"; workshop: { handle: string; name: string }; main: boolean; approved: boolean; login: string }
 /** GET /api/admin/platform/workshops */
-export interface WorkshopRow { id: number; handle: string; name: string; status: "active" | "blocked"; created_at: string; phone: string | null; last_login_at: string | null; works: number; published: number }
+export interface WorkshopRow { id: number; handle: string; name: string; status: "active" | "blocked"; created_at: string; approved_at: string | null; has_account: number; phone: string | null; last_login_at: string | null; works: number; published: number }
 export interface Variant { width: number; format: string; url: string; status?: string }
 export interface ListedProject {
   id: string; slug: string; categoryId: number; featured: boolean; titles: { uz: string; ru: string };
@@ -102,3 +102,5 @@ export const thumbUrl = (variants: Variant[]) => {
 export const REQUIRED_WIDTHS = [480, 960, 1600] as const;
 export const imageComplete = (img: AdminImage) =>
   img.upload === "stored" && REQUIRED_WIDTHS.every((w) => img.variants.some((v) => v.width === w && v.status === "verified"));
+/** GET /api/admin/inquiries */
+export interface Inquiry { id: string; created_at: string; name: string; phone: string; message: string; project_id: string | null; seen_at: string | null }

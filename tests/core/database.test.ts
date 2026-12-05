@@ -10,7 +10,7 @@ import { listAudit } from "../../apps/api/src/audit.ts";
 const throwsMsg = async (fn: () => unknown | Promise<unknown>, re: RegExp) => assert.rejects(async () => { await fn(); }, (e: Error) => re.test(e.message));
 
 test("all migrations apply cleanly to an empty database, in order", () => {
-  const raw = openRaw(); assert.deepEqual(applyMigrations(raw), ["0001_core.sql", "0002_images.sql", "0003_inquiries.sql", "0004_ops.sql", "0005_inquiry_rate_limits.sql", "0006_seed_categories.sql", "0007_seed_doors_stairs.sql", "0008_workshops.sql"]);
+  const raw = openRaw(); assert.deepEqual(applyMigrations(raw), ["0001_core.sql", "0002_images.sql", "0003_inquiries.sql", "0004_ops.sql", "0005_inquiry_rate_limits.sql", "0006_seed_categories.sql", "0007_seed_doors_stairs.sql", "0008_workshops.sql", "0009_platform_safety.sql"]);
 });
 test("migration 0006 seeds the seven site categories with Uzbek and Russian names, and is safe to re-apply", () => {
   const raw = openRaw(); applyMigrations(raw);

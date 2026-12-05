@@ -26,6 +26,7 @@ const uz: Dict = {
   "error.workshop_name_invalid": "Ustaxona nomini kiriting (40 belgigacha)", "error.password_short": "Parol kamida 8 belgidan iborat boʻlsin", "error.account_blocked": "Profil bloklangan. Sayt egasiga murojaat qiling",
   "error.category_in_use": "Bu kategoriyada ishlar bor. Avval ularni boshqa kategoriyaga oʻtkazing", "error.too_many_categories": "Kategoriyalar juda koʻp (30 tagacha)", "error.main_workshop": "Asosiy ustaxonani bloklab boʻlmaydi",
   "error.forbidden": "Bu boʻlim faqat sayt egasi uchun", "error.category_name_invalid": "Kategoriya nomini kiriting (40 belgigacha)",
+  "error.bad_recovery_code": "Sahifa nomi yoki tiklash kodi notoʻgʻri", "error.too_many_works": "Ishlar soni chegarasiga yetdi (100 tagacha). Eskilarini oʻchiring", "error.too_many_photos": "Bitta ishga 30 tagacha rasm qoʻshish mumkin",
 };
 const ru: Dict = {
   "login.title": "Панель управления", "nav.projects": "Проекты", "nav.inquiries": "Заявки", "nav.trash": "Корзина", "nav.backups": "Резервные копии", "nav.settings": "Настройки", "nav.audit": "История действий",
@@ -50,6 +51,7 @@ const ru: Dict = {
   "error.workshop_name_invalid": "Введите название мастерской (до 40 знаков)", "error.password_short": "Пароль должен быть не короче 8 знаков", "error.account_blocked": "Профиль заблокирован. Обратитесь к владельцу сайта",
   "error.category_in_use": "В этой категории есть работы. Сначала перенесите их в другую категорию", "error.too_many_categories": "Слишком много категорий (до 30)", "error.main_workshop": "Основную мастерскую заблокировать нельзя",
   "error.forbidden": "Этот раздел только для владельца сайта", "error.category_name_invalid": "Введите название категории (до 40 знаков)",
+  "error.bad_recovery_code": "Неверное имя страницы или код восстановления", "error.too_many_works": "Достигнут предел работ (до 100). Удалите старые", "error.too_many_photos": "К одной работе можно добавить до 30 фото",
 };
 export const adminMessages: Record<Lang, Dict> = { uz, ru };
 
@@ -70,7 +72,7 @@ const CODE_TO_KEY: Record<string, string> = {
   checksum_invalid: "transfer_corrupt", slug_taken: "slug_taken", category_not_found: "category_not_found", in_trash: "in_trash", origin_denied: "auth_denied", order_invalid: "request_invalid",
   handle_invalid: "handle_invalid", handle_reserved: "handle_reserved", handle_taken: "handle_taken", name_invalid: "workshop_name_invalid", password_short: "password_short",
   account_blocked: "account_blocked", category_in_use: "category_in_use", too_many_categories: "too_many_categories", main_workshop: "main_workshop", forbidden: "forbidden",
-  category_name_invalid: "category_name_invalid",
+  category_name_invalid: "category_name_invalid", bad_recovery_code: "bad_recovery_code", too_many_works: "too_many_works", too_many_photos: "too_many_photos",
 };
 export function normalizeCode(code: string): string {
   if (/^part_\d+_md5_mismatch$/.test(code)) return "part_md5_mismatch";

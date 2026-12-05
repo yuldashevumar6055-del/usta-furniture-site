@@ -17,7 +17,7 @@ import type { TelegramConfig } from "./telegram/notify.ts";
 import { consumeInquiryRateLimit, consumeRateLimit, INQUIRY_RATE_WINDOW_MS } from "./telegram/rate-limit.ts";
 import { listAudit } from "./audit.ts";
 import { readSiteSettings, saveSiteSettings, settingsFromJson } from "./site-settings.ts";
-import { MAIN_WORKSHOP_ID, accountCookie, accountFromSession, accountTokenFromCookie, addCategory, categoryNames, changeOwnPassword, clearedAccountCookie, createAccountSession, deleteCategory, listAllWorkshops, listPublicWorkshops, listWorkshopCategories, loginAccount, ownsImage, ownsProject, ownsUploadSession, registerWorkshop, renameCategory, reorderCategories, resetAccountPassword, setWorkshopStatus, visibleWorkshop, workshopByHandle, workshopById } from "./workshops/workshops.ts";
+import { MAIN_WORKSHOP_ID, approveWorkshop, deleteOwnWorkshop, listWorkshopInquiries, markInquiriesSeen, photosLimitReached, recoverAccount, renewRecoveryCode, worksLimitReached, accountCookie, accountFromSession, accountTokenFromCookie, addCategory, categoryNames, changeOwnPassword, clearedAccountCookie, createAccountSession, deleteCategory, listAllWorkshops, listPublicWorkshops, listWorkshopCategories, loginAccount, ownsImage, ownsProject, ownsUploadSession, registerWorkshop, renameCategory, reorderCategories, resetAccountPassword, setWorkshopStatus, visibleWorkshop, workshopByHandle, workshopById } from "./workshops/workshops.ts";
 import type { Scope } from "./workshops/workshops.ts";
 import { parseSiteSettings } from "../../web/lib/site-settings.ts";
 import { messageForCode } from "../../../packages/shared/src/admin-messages.ts";
@@ -41,7 +41,7 @@ export interface Deps {
   /** Backup bucket for the weekly database export. Optional: without it the weekly export is skipped. */
   backup?: ObjectStore;
 }
-const STATUS: Record<string, number> = { handle_taken: 409, account_blocked: 403, category_in_use: 409, main_workshop: 409, forbidden: 403, bad_password: 401, not_found: 404, no_session: 404, already_queued: 409, already_stored: 409, publish_blocked: 409, slug_taken: 409, in_trash: 409, already_done: 409, origin_denied: 403 };
+const STATUS: Record<string, number> = { bad_recovery_code: 401, too_many_works: 409, too_many_photos: 409, handle_taken: 409, account_blocked: 403, category_in_use: 409, main_workshop: 409, forbidden: 403, bad_password: 401, not_found: 404, no_session: 404, already_queued: 409, already_stored: 409, publish_blocked: 409, slug_taken: 409, in_trash: 409, already_done: 409, origin_denied: 403 };
 const ADMIN_STATUSES: AdminStatus[] = ["all", "draft", "published", "trash"];
 const MEDIA_KEY = /^public\/img\/[a-f0-9]{64}-\d{1,4}\.(webp|jpg)$/;
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -235,12 +235,19 @@ export function createApp(d: Deps) {
           const coverOf = new Map(tops.map((t, i) => [t.workshop_id, withCovers[i].cover]));
           const workshops = rows.map((w) => {
             const s = settingsFromJson(w.settings);
-            return { handle: w.handle, name: s.logo || w.name, works: w.works, palette: s.palette ?? null, cover: coverOf.get(w.id) ?? [] };
+            // The city or address the owner wrote for the bottom of their page, so visitors can look for workshops nearby.
+            const location = s.texts?.ru?.location || s.texts?.uz?.location || "";
+            return { handle: w.handle, name: s.logo || w.name, works: w.works, palette: s.palette ?? null, location, cover: coverOf.get(w.id) ?? [] };
           });
           return out(200, { workshops }, { "cache-control": "public, max-age=60" });
         }
         if (m === "POST" && p === "/api/public/inquiries") {
-          const body = inquiryBody(await readJsonObject(req, INQUIRY_JSON_LIMIT));
+          // ?workshop=<handle>: an inquiry from a workshop's profile goes to that workshop's own inbox in its admin panel.
+          onlyParameters(url.searchParams, ["workshop"]);
+          const target = await publicWorkshop();
+          if (!target) return out(404, { error: "not_found" });
+          const body = { ...inquiryBody(await readJsonObject(req, INQUIRY_JSON_LIMIT)), workshopId: target.id };
+          if (body.projectId && !(await ownsProject(d.db, target.id, body.projectId))) body.projectId = null;
           if (body.website) {
             await createInquiry(d.db, d.clock, body, d.newId);
             return out(200, {});
@@ -333,6 +340,23 @@ export function createApp(d: Deps) {
           headers.append("set-cookie", clearedAccountCookie());
           return new Response("{}", { status: 200, headers });
         }
+        if (m === "POST" && p === "/api/admin/recover") {
+          // Forgotten password: page name + recovery code -> new password (counted like login attempts).
+          if (!secret) return out(404, { error: "not_found" });
+          const body = await readJsonObject(req, SMALL_JSON_LIMIT);
+          onlyFields(body, ["login", "code", "password"]);
+          const login = stringField(body.login, 1, 64), code = stringField(body.code, 1, 64), password = stringField(body.password, 0, 256);
+          const identity = clientIdentity();
+          if (!identity) return out(503, { error: "temporarily_unavailable", message: messageForCode(lang, "temporarily_unavailable") });
+          const nowMs = d.clock.now().getTime();
+          const allowed = await consumeRateLimit(d.db, `login:${identity}`, nowMs, LOGIN_MAX_PER_IP)
+            && await consumeRateLimit(d.db, "login:all", nowMs, LOGIN_MAX_TOTAL);
+          if (!allowed) return rateLimited(nowMs);
+          const r = await recoverAccount(d.db, d.clock, login, code, password);
+          if (!r.ok) return fail(r.reason, r.reason === "password_short" ? 422 : r.reason === "account_blocked" ? 403 : 401);
+          const token = await createAccountSession(secret, r.account, Math.floor(nowMs / 1000));
+          return out(200, { recoveryCode: r.recoveryCode }, { "set-cookie": accountCookie(token) });
+        }
         if (m === "POST" && p === "/api/admin/register") {
           // A new workshop opens its own profile. Limited per address and in total, so nobody can flood the site with profiles.
           if (!secret) return out(404, { error: "not_found" });
@@ -355,7 +379,8 @@ export function createApp(d: Deps) {
           }
           const row = await d.db.first<{ password_hash: string }>("SELECT password_hash FROM accounts WHERE id = ?", [r.accountId]);
           const token = await createAccountSession(secret, { id: r.accountId, password_hash: row!.password_hash }, Math.floor(nowMs / 1000));
-          return out(201, { handle: registration.handle }, { "set-cookie": accountCookie(token) });
+          // The recovery code is shown to the owner once; only its hash is stored.
+          return out(201, { handle: registration.handle, recoveryCode: r.recoveryCode }, { "set-cookie": accountCookie(token) });
         }
 
         // Who is asking, and which workshop the request may touch. A workshop owner's login cookie comes first; otherwise the
@@ -390,7 +415,8 @@ export function createApp(d: Deps) {
         const actor: Actor = scope.actor;
         const ws = scope.workshopId;
         if (m === "GET" && p === "/api/admin/me") {
-          return out(200, { email: actor, role: scope.platform ? "platform" : "workshop", workshop: { handle: scope.handle, name: scope.name }, main: ws === MAIN_WORKSHOP_ID, login: d.env.AUTH_MODE === "password" ? "password" : d.env.AUTH_MODE });
+          const w = await workshopById(d.db, ws);
+          return out(200, { email: actor, role: scope.platform ? "platform" : "workshop", workshop: { handle: scope.handle, name: scope.name }, main: ws === MAIN_WORKSHOP_ID, approved: Boolean(w?.approved_at), login: d.env.AUTH_MODE === "password" ? "password" : d.env.AUTH_MODE });
         }
         if (m === "GET" && p === "/api/admin/login") {
           // "Log in" button of the admin panel: Cloudflare Access asks for the e-mail code before this point; afterwards the
@@ -426,7 +452,7 @@ export function createApp(d: Deps) {
         };
         let g: RegExpMatchArray | null;
         const done = (r: { ok: true } | { ok: false; reason: string }, okStatus = 200, body: unknown = { ok: true }) => (r.ok ? out(okStatus, body) : fail(r.reason));
-        if (m === "POST" && p === "/api/admin/projects") { const b = createProjectBody(await json()); await knownLocales(b.translations); const id = b.id ?? d.newId(); return done(await createProject(d.db, d.clock, actor, { ...b, id, workshopId: ws }), 201, { id }); }
+        if (m === "POST" && p === "/api/admin/projects") { const b = createProjectBody(await json()); if (await worksLimitReached(d.db, ws)) return fail("too_many_works"); await knownLocales(b.translations); const id = b.id ?? d.newId(); return done(await createProject(d.db, d.clock, actor, { ...b, id, workshopId: ws }), 201, { id }); }
         if ((g = p.match(/^\/api\/admin\/projects\/([\w-]+)(?:\/(restore|publish|unpublish|image-order))?$/))) {
           const [, id, action] = g;
           // Another workshop's work answers exactly like one that does not exist.
@@ -450,7 +476,7 @@ export function createApp(d: Deps) {
             return done(await reorderImages(d.db, d.clock, actor, id, ids));
           }
         }
-        if (m === "POST" && p === "/api/admin/images") { const b = registerImageBody(await json(SMALL_JSON_LIMIT)); if (!(await ownsProject(d.db, ws, b.projectId))) return fail("not_found"); const id = b.id ?? d.newId(); return done(await registerImage(d.db, d.clock, actor, { ...b, id }), 201, { id }); }
+        if (m === "POST" && p === "/api/admin/images") { const b = registerImageBody(await json(SMALL_JSON_LIMIT)); if (!(await ownsProject(d.db, ws, b.projectId))) return fail("not_found"); if (await photosLimitReached(d.db, b.projectId)) return fail("too_many_photos"); const id = b.id ?? d.newId(); return done(await registerImage(d.db, d.clock, actor, { ...b, id }), 201, { id }); }
         if ((g = p.match(/^\/api\/admin\/images\/([\w-]+)(?:\/(original|multipart|complete|verify|cover|variants\/([^/]+)))?$/))) {
           const [, id, action, width] = g;
           // Another workshop's photo answers exactly like one that does not exist. A photo version is checked after its
@@ -525,12 +551,34 @@ export function createApp(d: Deps) {
           return out(200, { ok: true }, { "set-cookie": accountCookie(await createAccountSession(secret, r.account, nowSec)) });
         }
 
+        if (m === "POST" && (p === "/api/admin/account/recovery" || p === "/api/admin/account/delete")) {
+          if (scope.platform || !secret) return fail("forbidden", 403);
+          const body = await json(SMALL_JSON_LIMIT);
+          onlyFields(body, ["current"]);
+          const current = stringField(body.current, 1, 256);
+          if (p.endsWith("/recovery")) {
+            const r = await renewRecoveryCode(d.db, d.clock, scope, current);
+            return r.ok ? out(200, { recoveryCode: r.recoveryCode }) : fail(r.reason, 401);
+          }
+          const r = await deleteOwnWorkshop(d.db, d.clock, scope, current);
+          if (!r.ok) return fail(r.reason, r.reason === "bad_password" ? 401 : undefined);
+          return out(200, { ok: true }, { "set-cookie": clearedAccountCookie() });
+        }
+
+        // ---------- The workshop's own inquiries (from its profile's contact form) ----------
+        if (m === "GET" && p === "/api/admin/inquiries") {
+          const items = await listWorkshopInquiries(d.db, ws);
+          return out(200, { inquiries: items, unseen: items.filter((i) => !i.seen_at).length });
+        }
+        if (m === "POST" && p === "/api/admin/inquiries/seen") { await markInquiriesSeen(d.db, d.clock, ws); return out(200, { ok: true }); }
+
         // ---------- Developer panel: every workshop ----------
         if (p.startsWith("/api/admin/platform/")) {
           if (!scope.platform) return fail("forbidden", 403);
           if (m === "GET" && p === "/api/admin/platform/workshops") return out(200, { workshops: await listAllWorkshops(d.db) });
-          if (m === "POST" && (g = p.match(/^\/api\/admin\/platform\/workshops\/([a-z0-9-]{3,30})\/(status|password)$/))) {
+          if (m === "POST" && (g = p.match(/^\/api\/admin\/platform\/workshops\/([a-z0-9-]{3,30})\/(status|password|approve)$/))) {
             const body = await json(SMALL_JSON_LIMIT);
+            if (g[2] === "approve") { onlyFields(body, []); return done(await approveWorkshop(d.db, d.clock, actor, g[1])); }
             if (g[2] === "status") {
               onlyFields(body, ["status"]);
               if (body.status !== "active" && body.status !== "blocked") invalidRequest();

@@ -12,12 +12,12 @@ export const rememberLocale = (locale: Locale) => {
 const LOCALE_PREFIX = new RegExp(`^/(${LOCALES.join("|")})(?=/|$)`);
 
 /** UZ · RU · EN · AR: the same page in another language. `className` lets the home page use its own styling. */
-export function LanguageSwitcher({ locale, className = "language-switch" }: { locale: Locale; className?: string }) {
+export function LanguageSwitcher({ locale, className = "language-switch", locales = LOCALES }: { locale: Locale; className?: string; locales?: readonly Locale[] }) {
   const pathname = usePathname();
   const path = pathname.replace(LOCALE_PREFIX, "");
   return (
     <div className={className} role="group" aria-label={copy[locale].chooseLanguage}>
-      {LOCALES.map((nextLocale) => (
+      {locales.map((nextLocale) => (
         <Link
           href={`/${nextLocale}${path}`}
           key={nextLocale}

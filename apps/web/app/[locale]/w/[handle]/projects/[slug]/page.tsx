@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProjectView } from "@/components/catalog-views";
-import { isLocale, LOCALES } from "@/lib/content";
+import { isLocale } from "@/lib/content";
+import { PROFILE_LOCALES } from "@/lib/site-path";
 import { getSiteProject } from "@/lib/site-data";
 
 // Re-check the works every 60 s (Next.js needs a literal here; same value as REVALIDATE_SECONDS).
@@ -17,7 +18,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const path = `/w/${handle}/projects/${slug}`;
   return {
     title: project.title[locale],
-    alternates: { canonical: `/${locale}${path}`, languages: Object.fromEntries(LOCALES.map((l) => [l, `/${l}${path}`])) },
+    alternates: { canonical: `/${locale}${path}`, languages: Object.fromEntries(PROFILE_LOCALES.map((l) => [l, `/${l}${path}`])) },
   };
 }
 
