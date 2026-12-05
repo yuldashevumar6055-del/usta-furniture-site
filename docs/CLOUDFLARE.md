@@ -119,3 +119,22 @@ npm run cf:deploy
 **Платформа мастерских (migrations/0008_workshops.sql).** Перед первой выкладкой этой версии обязательно выполните `npm run cf:migrate`: миграция создаёт таблицы мастерских и аккаунтов и переносит «Настройки сайта» USTA в новую таблицу. Для входа мастерских по своим паролям добавьте секрет: `npx wrangler secret put SESSION_SECRET` (случайная строка не короче 16 символов).
 
 **Безопасность платформы (migrations/0009_platform_safety.sql).** Тоже через `npm run cf:migrate`: добавляет одобрение мастерских (уже существующие считаются одобренными), коды восстановления пароля и «прочитано» у заявок. Формы заявок на страницах мастерских отправляются прямо из браузера в Worker, поэтому адрес сайта (например `https://ваш-сайт.vercel.app`) должен быть в `ALLOWED_ORIGINS`.
+
+## Уведомления в Telegram
+
+Сообщения отправляет ваш бот (создаётся у @BotFather, он выдаёт токен). Бот может писать человеку только по его числовому ID (не по @имени) и только после того, как человек сам открыл бота и нажал «Start».
+
+* `TELEGRAM_BOT_TOKEN` — токен бота.
+* `TELEGRAM_CHAT_ID` — куда идут заявки с главного сайта.
+* `TELEGRAM_PLATFORM_CHAT_ID` — ваш личный ID (разработчик платформы). Сюда приходят: новая мастерская ждёт одобрения; заявки, отправленные на страницы других мастерских (с названием мастерской). Без него эти сообщения не отправляются, заявки мастерских видны только в их панелях.
+
+Секреты нужны обоим Worker-ам (админка и публичный):
+
+```powershell
+npx wrangler secret put TELEGRAM_BOT_TOKEN -c .cloudflare/wrangler.admin.jsonc
+npx wrangler secret put TELEGRAM_PLATFORM_CHAT_ID -c .cloudflare/wrangler.admin.jsonc
+npx wrangler secret put TELEGRAM_BOT_TOKEN -c .cloudflare/wrangler.public.jsonc
+npx wrangler secret put TELEGRAM_PLATFORM_CHAT_ID -c .cloudflare/wrangler.public.jsonc
+```
+
+Неотправленное (например, Telegram был недоступен) повторяется автоматически каждые 5 минут. Миграция `0010_workshop_notices.sql` (через `npm run cf:migrate`) нужна для уведомлений о новых мастерских; уже существующие мастерские о себе не сообщат.

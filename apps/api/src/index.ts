@@ -12,7 +12,7 @@ import { exportDatabase } from "./backup/backup.ts";
 import { completeMultipart, expireStaleSessions, initMultipart, putPart, sessionState } from "./uploads/multipart.ts";
 import { enqueueScheduledAudits, requestVerification } from "./integrity/verifier.ts";
 import type { VerificationDispatcher } from "./integrity/verifier.ts";
-import { createInquiry, findInquiryByRequestId, processOutbox, validateInquiry } from "./telegram/notify.ts";
+import { createInquiry, findInquiryByRequestId, processOutbox, processWorkshopNotices, validateInquiry } from "./telegram/notify.ts";
 import type { TelegramConfig } from "./telegram/notify.ts";
 import { consumeInquiryRateLimit, consumeRateLimit, INQUIRY_RATE_WINDOW_MS } from "./telegram/rate-limit.ts";
 import { listAudit } from "./audit.ts";
@@ -379,6 +379,12 @@ export function createApp(d: Deps) {
           }
           const row = await d.db.first<{ password_hash: string }>("SELECT password_hash FROM accounts WHERE id = ?", [r.accountId]);
           const token = await createAccountSession(secret, { id: r.accountId, password_hash: row!.password_hash }, Math.floor(nowMs / 1000));
+          if (d.telegram?.platformChatId) {
+            const task = processWorkshopNotices(d.db, d.clock, d.telegram).catch((error: unknown) => {
+              console.error("telegram_workshop_notice_failed", error instanceof Error ? error.name : "unknown");
+            });
+            await (d.background ? d.background(task) : task);
+          }
           // The recovery code is shown to the owner once; only its hash is stored.
           return out(201, { handle: registration.handle, recoveryCode: r.recoveryCode }, { "set-cookie": accountCookie(token) });
         }
@@ -616,7 +622,7 @@ export function createApp(d: Deps) {
 /** Scheduled housekeeping (cron). Safe to run often: every step is idempotent and lease-protected. */
 export async function runScheduled(d: Deps) {
   const r = { sent: 0, expired: 0, audits: 0, purged: 0, dbExported: false };
-  if (d.telegram) r.sent = (await processOutbox(d.db, d.clock, d.telegram)).sent;
+  if (d.telegram) r.sent = (await processOutbox(d.db, d.clock, d.telegram)).sent + await processWorkshopNotices(d.db, d.clock, d.telegram);
   r.expired = await expireStaleSessions({ db: d.db, clock: d.clock, store: d.originals });
   // Weekly jobs. The cron fires every 5 minutes (for Telegram), so these are gated by a timestamp in `settings`.
   // A small batch per run keeps one cron invocation well under the Workers Free limit of 1000 Cloudflare-service calls.
@@ -664,7 +670,7 @@ export async function weeklyDatabaseExport(d: Deps, backup: ObjectStore) {
 }
 
 // ---------- Cloudflare Worker entry (needs the Workers runtime; covered by Level 1b tests) ----------
-interface Env extends AuthEnv { DB: D1Like; ORIGINALS: R2Like; PUBLIC_IMAGES: R2Like; BACKUP?: R2Like; TELEGRAM_BOT_TOKEN?: string; TELEGRAM_CHAT_ID?: string; TELEGRAM_API_BASE?: string; ORIGINALS_STRIP_GPS?: string; PUBLIC_MEDIA_BASE?: string; ALLOWED_ORIGINS?: string; PUBLIC_ONLY?: string }
+interface Env extends AuthEnv { DB: D1Like; ORIGINALS: R2Like; PUBLIC_IMAGES: R2Like; BACKUP?: R2Like; TELEGRAM_BOT_TOKEN?: string; TELEGRAM_CHAT_ID?: string; TELEGRAM_PLATFORM_CHAT_ID?: string; TELEGRAM_API_BASE?: string; ORIGINALS_STRIP_GPS?: string; PUBLIC_MEDIA_BASE?: string; ALLOWED_ORIGINS?: string; PUBLIC_ONLY?: string }
 let jwksCache: { at: number; keys: Jwk[] } | null = null;
 function build(env: Env, ctx?: { waitUntil(p: Promise<unknown>): void }): Deps {
   return {
@@ -674,7 +680,9 @@ function build(env: Env, ctx?: { waitUntil(p: Promise<unknown>): void }): Deps {
       if (jwksCache && Date.now() - jwksCache.at < 3_600_000) return jwksCache.keys;
       const r = await fetch(`https://${env.ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`); const j = (await r.json()) as { keys: Jwk[] }; jwksCache = { at: Date.now(), keys: j.keys }; return j.keys;
     },
-    telegram: env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID ? { token: env.TELEGRAM_BOT_TOKEN, chatId: env.TELEGRAM_CHAT_ID, fetch: fetch.bind(globalThis), apiBase: env.TELEGRAM_API_BASE } : undefined,
+    telegram: env.TELEGRAM_BOT_TOKEN && (env.TELEGRAM_CHAT_ID || env.TELEGRAM_PLATFORM_CHAT_ID)
+      ? { token: env.TELEGRAM_BOT_TOKEN, chatId: env.TELEGRAM_CHAT_ID ?? "", platformChatId: env.TELEGRAM_PLATFORM_CHAT_ID, fetch: fetch.bind(globalThis), apiBase: env.TELEGRAM_API_BASE }
+      : undefined,
     background: ctx ? (p) => ctx.waitUntil(p) : undefined,
     publicMediaBase: env.PUBLIC_MEDIA_BASE || undefined,
     allowedOrigins: (env.ALLOWED_ORIGINS ?? "").split(",").map((o) => o.trim()).filter(Boolean),

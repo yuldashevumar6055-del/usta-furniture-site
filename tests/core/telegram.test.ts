@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { freshDb } from "../support/sqlite-db.ts";
 import { fakeClock } from "../support/fixtures.ts";
-import { backoffMs, createInquiry, formatInquiryMessage, processOutbox } from "../../apps/api/src/telegram/notify.ts";
+import { backoffMs, createInquiry, formatInquiryMessage, formatWorkshopNotice, processOutbox, processWorkshopNotices } from "../../apps/api/src/telegram/notify.ts";
+import { registerWorkshop } from "../../apps/api/src/workshops/workshops.ts";
 import type { TelegramConfig } from "../../apps/api/src/telegram/notify.ts";
 
 const TOKEN = "0000000000:FICTIONAL-TOKEN-NOT-REAL";
@@ -96,4 +97,68 @@ test("the bot token is never written to the database, even when the network erro
 test("message formatting escapes HTML in every customer-controlled field", () => {
   const m = formatInquiryMessage({ id: "abcdef12-0000", name: "<i>x</i>", phone: "<b>1</b>", message: "&", created_at: "2026-03-01T10:00:00.000Z" }, false);
   assert.ok(!/<i>x|<b>1/.test(m)); assert.match(m, /#ABCDEF12/);
+});
+
+// ---------- The developer's own chat: other workshops' inquiries and new workshops ----------
+const PLATFORM = "6000000001";
+const both = (f: typeof fetch): TelegramConfig => ({ ...cfg(f), platformChatId: PLATFORM });
+async function newWorkshop(db: ReturnType<typeof freshDb>["db"], clock: ReturnType<typeof fakeClock>, handle = "oq-mebel") {
+  const r = await registerWorkshop(db, clock, newId, { name: "Oq Mebel", handle, phone: "+998 90 111 22 33", password: "longpassword1" });
+  assert.ok(r.ok); return (r as { workshopId: number }).workshopId;
+}
+
+test("another workshop's inquiry goes to the developer's chat, names the workshop; the main site's stays in its own chat", async () => {
+  const { db } = freshDb(); const clock = fakeClock(); const ws = await newWorkshop(db, clock);
+  await createInquiry(db, clock, good, newId);
+  await createInquiry(db, clock, { ...good, clientRequestId: "req-00000002", workshopId: ws }, newId);
+  const { f, calls } = fakeFetch(["ok"]);
+  assert.equal((await processOutbox(db, clock, both(f))).sent, 2);
+  const main = calls.find((c) => c.body.chat_id === "-100fictional")!, other = calls.find((c) => c.body.chat_id === PLATFORM)!;
+  assert.doesNotMatch(main.body.text, /Мастерская/);
+  assert.match(other.body.text, /Мастерская: Oq Mebel \(oq-mebel\)/);
+});
+test("without the developer's chat, other workshops' inquiries are not sent (only kept in their panel)", async () => {
+  const { db } = freshDb(); const clock = fakeClock(); const ws = await newWorkshop(db, clock);
+  await createInquiry(db, clock, { ...good, workshopId: ws }, newId);
+  const { f, calls } = fakeFetch(["ok"]);
+  assert.equal((await processOutbox(db, clock, cfg(f))).sent, 0); assert.equal(calls.length, 0);
+});
+test("only the developer's chat set: the main site's inquiries wait, other workshops' are sent", async () => {
+  const { db } = freshDb(); const clock = fakeClock(); const ws = await newWorkshop(db, clock);
+  await createInquiry(db, clock, good, newId);
+  await createInquiry(db, clock, { ...good, clientRequestId: "req-00000002", workshopId: ws }, newId);
+  const { f, calls } = fakeFetch(["ok"]);
+  await processOutbox(db, clock, { ...cfg(f), chatId: "", platformChatId: PLATFORM });
+  assert.deepEqual(calls.map((c) => c.body.chat_id), [PLATFORM]);
+});
+test("a new workshop is announced to the developer once, with name, page and phone; a failed send is retried", async () => {
+  const { db } = freshDb(); const clock = fakeClock(); await newWorkshop(db, clock);
+  const failing = fakeFetch([500]);
+  assert.equal(await processWorkshopNotices(db, clock, both(failing.f)), 0); assert.equal(failing.calls.length, 1);
+  const { f, calls } = fakeFetch(["ok"]);
+  assert.equal(await processWorkshopNotices(db, clock, both(f)), 1);
+  assert.equal(await processWorkshopNotices(db, clock, both(f)), 0);
+  assert.equal(calls.length, 1); assert.equal(calls[0].body.chat_id, PLATFORM);
+  assert.match(calls[0].body.text, /ждёт одобрения/); assert.match(calls[0].body.text, /oq-mebel/); assert.match(calls[0].body.text, /\+998 90 111 22 33/);
+  assert.match(calls[0].body.text, /Oq Mebel/);
+});
+test("workshop notices: nothing without the developer's chat; approved or old workshops are not announced", async () => {
+  const { db } = freshDb(); const clock = fakeClock(); await newWorkshop(db, clock, "bir-mebel"); await newWorkshop(db, clock, "ikki-mebel");
+  const { f, calls } = fakeFetch(["ok"]);
+  assert.equal(await processWorkshopNotices(db, clock, cfg(f)), 0);
+  await db.run("UPDATE workshops SET approved_at = ? WHERE handle = 'bir-mebel'", [clock.now().toISOString()]);
+  assert.equal(await processWorkshopNotices(db, clock, both(f)), 1);
+  assert.match(calls[0].body.text, /ikki-mebel/);
+  // The main workshop (USTA) is never announced.
+  assert.equal((await db.first<{ n: number }>("SELECT COUNT(*) AS n FROM workshops WHERE id = 1 AND notified_at IS NULL"))!.n, 0);
+});
+test("two runs at the same moment announce a new workshop exactly once", async () => {
+  const { db } = freshDb(); const clock = fakeClock(); await newWorkshop(db, clock);
+  const { f, calls } = fakeFetch(["ok"], 25);
+  const [a, b] = await Promise.all([processWorkshopNotices(db, clock, both(f)), processWorkshopNotices(db, clock, both(f))]);
+  assert.equal(calls.length, 1); assert.equal(a + b, 1);
+});
+test("the new-workshop notice escapes HTML in what the owner typed", () => {
+  const m = formatWorkshopNotice({ name: "<b>x</b>", handle: "a-b", phone: "<i>1</i>", created_at: "2026-03-01T10:00:00.000Z" });
+  assert.ok(!/<b>x|<i>1/.test(m)); assert.match(m, /&lt;b&gt;x/);
 });
