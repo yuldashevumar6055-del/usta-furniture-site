@@ -22,6 +22,10 @@ const uz: Dict = {
   "error.request_invalid": "Xatolik yuz berdi, sahifani yangilang", "error.name_required": "Ismingizni kiriting", "error.name_too_long": "Ism juda uzun", "error.phone_invalid": "Telefon raqamini toʻliq kiriting", "error.message_required": "Qisqacha yozing", "error.message_too_long": "Xabar juda uzun",
   "error.restore_refused": "Qayta tiklash rad etildi", "error.generic": "Xatolik yuz berdi",
   "error.slug_taken": "Bu manzil (slug) band, boshqasini tanlang", "error.category_not_found": "Kategoriya topilmadi", "error.in_trash": "Loyiha savatda. Avval uni qayta tiklang",
+  "error.handle_invalid": "Manzil 3–30 ta lotin harfi, raqam yoki chiziqchadan iborat boʻlsin", "error.handle_reserved": "Bu manzilni olib boʻlmaydi, boshqasini tanlang", "error.handle_taken": "Bu manzil band, boshqasini tanlang",
+  "error.workshop_name_invalid": "Ustaxona nomini kiriting (40 belgigacha)", "error.password_short": "Parol kamida 8 belgidan iborat boʻlsin", "error.account_blocked": "Profil bloklangan. Sayt egasiga murojaat qiling",
+  "error.category_in_use": "Bu kategoriyada ishlar bor. Avval ularni boshqa kategoriyaga oʻtkazing", "error.too_many_categories": "Kategoriyalar juda koʻp (30 tagacha)", "error.main_workshop": "Asosiy ustaxonani bloklab boʻlmaydi",
+  "error.forbidden": "Bu boʻlim faqat sayt egasi uchun", "error.category_name_invalid": "Kategoriya nomini kiriting (40 belgigacha)",
 };
 const ru: Dict = {
   "login.title": "Панель управления", "nav.projects": "Проекты", "nav.inquiries": "Заявки", "nav.trash": "Корзина", "nav.backups": "Резервные копии", "nav.settings": "Настройки", "nav.audit": "История действий",
@@ -42,6 +46,10 @@ const ru: Dict = {
   "error.request_invalid": "Произошла ошибка, обновите страницу", "error.name_required": "Введите имя", "error.name_too_long": "Имя слишком длинное", "error.phone_invalid": "Введите номер телефона полностью", "error.message_required": "Напишите коротко", "error.message_too_long": "Сообщение слишком длинное",
   "error.restore_refused": "Восстановление отклонено", "error.generic": "Произошла ошибка",
   "error.slug_taken": "Такой адрес (slug) уже занят, выберите другой", "error.category_not_found": "Категория не найдена", "error.in_trash": "Проект в корзине. Сначала восстановите его",
+  "error.handle_invalid": "Адрес: от 3 до 30 латинских букв, цифр или дефисов", "error.handle_reserved": "Этот адрес занять нельзя, выберите другой", "error.handle_taken": "Этот адрес уже занят, выберите другой",
+  "error.workshop_name_invalid": "Введите название мастерской (до 40 знаков)", "error.password_short": "Пароль должен быть не короче 8 знаков", "error.account_blocked": "Профиль заблокирован. Обратитесь к владельцу сайта",
+  "error.category_in_use": "В этой категории есть работы. Сначала перенесите их в другую категорию", "error.too_many_categories": "Слишком много категорий (до 30)", "error.main_workshop": "Основную мастерскую заблокировать нельзя",
+  "error.forbidden": "Этот раздел только для владельца сайта", "error.category_name_invalid": "Введите название категории (до 40 знаков)",
 };
 export const adminMessages: Record<Lang, Dict> = { uz, ru };
 
@@ -60,6 +68,9 @@ const CODE_TO_KEY: Record<string, string> = {
   request_id_invalid: "request_invalid", lang_invalid: "request_invalid", name_required: "name_required", name_too_long: "name_too_long", phone_invalid: "phone_invalid", message_required: "message_required", message_too_long: "message_too_long",
   target_not_empty: "restore_refused", bad_format: "restore_refused", not_json: "restore_refused",
   checksum_invalid: "transfer_corrupt", slug_taken: "slug_taken", category_not_found: "category_not_found", in_trash: "in_trash", origin_denied: "auth_denied", order_invalid: "request_invalid",
+  handle_invalid: "handle_invalid", handle_reserved: "handle_reserved", handle_taken: "handle_taken", name_invalid: "workshop_name_invalid", password_short: "password_short",
+  account_blocked: "account_blocked", category_in_use: "category_in_use", too_many_categories: "too_many_categories", main_workshop: "main_workshop", forbidden: "forbidden",
+  category_name_invalid: "category_name_invalid",
 };
 export function normalizeCode(code: string): string {
   if (/^part_\d+_md5_mismatch$/.test(code)) return "part_md5_mismatch";

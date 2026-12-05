@@ -16,7 +16,9 @@ import { createInquiry, findInquiryByRequestId, processOutbox, validateInquiry }
 import type { TelegramConfig } from "./telegram/notify.ts";
 import { consumeInquiryRateLimit, consumeRateLimit, INQUIRY_RATE_WINDOW_MS } from "./telegram/rate-limit.ts";
 import { listAudit } from "./audit.ts";
-import { readSiteSettings, saveSiteSettings } from "./site-settings.ts";
+import { readSiteSettings, saveSiteSettings, settingsFromJson } from "./site-settings.ts";
+import { MAIN_WORKSHOP_ID, accountCookie, accountFromSession, accountTokenFromCookie, addCategory, categoryNames, changeOwnPassword, clearedAccountCookie, createAccountSession, deleteCategory, listAllWorkshops, listPublicWorkshops, listWorkshopCategories, loginAccount, ownsImage, ownsProject, ownsUploadSession, registerWorkshop, renameCategory, reorderCategories, resetAccountPassword, setWorkshopStatus, visibleWorkshop, workshopByHandle, workshopById } from "./workshops/workshops.ts";
+import type { Scope } from "./workshops/workshops.ts";
 import { parseSiteSettings } from "../../web/lib/site-settings.ts";
 import { messageForCode } from "../../../packages/shared/src/admin-messages.ts";
 import { d1Db } from "./adapters/d1.ts";
@@ -39,7 +41,7 @@ export interface Deps {
   /** Backup bucket for the weekly database export. Optional: without it the weekly export is skipped. */
   backup?: ObjectStore;
 }
-const STATUS: Record<string, number> = { bad_password: 401, not_found: 404, no_session: 404, already_queued: 409, already_stored: 409, publish_blocked: 409, slug_taken: 409, in_trash: 409, already_done: 409, origin_denied: 403 };
+const STATUS: Record<string, number> = { handle_taken: 409, account_blocked: 403, category_in_use: 409, main_workshop: 409, forbidden: 403, bad_password: 401, not_found: 404, no_session: 404, already_queued: 409, already_stored: 409, publish_blocked: 409, slug_taken: 409, in_trash: 409, already_done: 409, origin_denied: 403 };
 const ADMIN_STATUSES: AdminStatus[] = ["all", "draft", "published", "trash"];
 const MEDIA_KEY = /^public\/img\/[a-f0-9]{64}-\d{1,4}\.(webp|jpg)$/;
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -51,6 +53,15 @@ const MAX_TRANSLATIONS = 10;
 /** Password login attempts per 10-minute window: from one address, and from all addresses together. */
 const LOGIN_MAX_PER_IP = 5;
 const LOGIN_MAX_TOTAL = 50;
+/** New workshops per 10-minute window: from one address, and from all addresses together. */
+const REGISTER_MAX_PER_IP = 3;
+const REGISTER_MAX_TOTAL = 30;
+
+/** Key for the login cookies of workshop accounts (see AuthEnv). null: workshop accounts are switched off. */
+function accountSecret(env: AuthEnv): string | null {
+  const s = env.SESSION_SECRET?.trim() || (env.AUTH_MODE === "password" ? env.ADMIN_PASSWORD_HASH : "") || (env.AUTH_MODE === "dev" ? env.DEV_ADMIN_TOKEN : "") || "";
+  return s.length >= 16 ? s : null;
+}
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -184,7 +195,7 @@ export function createApp(d: Deps) {
       try {
         if (m === "OPTIONS") {
           if (!originAllowed) return new Response(null, { status: 403 });
-          return new Response(null, { status: 204, headers: { ...cors, "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE", "access-control-allow-headers": "content-type, x-lang, x-sha256, x-part-md5, x-dev-token", "access-control-max-age": "600" } });
+          return new Response(null, { status: 204, headers: { ...cors, "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE", "access-control-allow-headers": "content-type, x-lang, x-sha256, x-part-md5, x-dev-token, x-workshop", "access-control-max-age": "600" } });
         }
         if (m === "GET" && p === "/health") return out(200, { ok: true, environment: d.env.ENVIRONMENT ?? "unknown" });
         if (m === "GET" && p.startsWith("/media/")) {
@@ -195,8 +206,39 @@ export function createApp(d: Deps) {
           if (!bytes) return out(404, { error: "not_found" });
           return new Response(bytes as Uint8Array<ArrayBuffer>, { status: 200, headers: { "content-type": key.endsWith(".webp") ? "image/webp" : "image/jpeg", "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff", ...cors } });
         }
-        if (m === "GET" && p === "/api/public/categories") return out(200, { categories: await listCategories(d.db) }, { "cache-control": "public, max-age=300" });
-        if (m === "GET" && p === "/api/public/site") return out(200, { settings: await readSiteSettings(d.db) }, { "cache-control": "public, max-age=30" });
+        // The workshop a public request is about: ?workshop=<handle>, or the main workshop (1) when none is given, so the
+        // main site works exactly as before. A blocked or unknown workshop answers 404 everywhere.
+        const publicWorkshop = () => {
+          const handle = singleParameter(url.searchParams, "workshop");
+          return handle === undefined ? workshopById(d.db, MAIN_WORKSHOP_ID) : visibleWorkshop(d.db, handle);
+        };
+        if (m === "GET" && p === "/api/public/categories") {
+          onlyParameters(url.searchParams, ["workshop"]);
+          const w = await publicWorkshop();
+          if (!w) return out(404, { error: "not_found" });
+          return out(200, { categories: await listCategories(d.db, w.id) }, { "cache-control": "public, max-age=60" });
+        }
+        if (m === "GET" && p === "/api/public/site") {
+          onlyParameters(url.searchParams, ["workshop"]);
+          const w = await publicWorkshop();
+          if (!w) return out(404, { error: "not_found" });
+          return out(200, { settings: settingsFromJson(w.settings), workshop: { handle: w.handle, name: w.name } }, { "cache-control": "public, max-age=30" });
+        }
+        if (m === "GET" && p === "/api/public/workshops") {
+          // The directory: every workshop with at least one work on the site, with the cover of its best work.
+          onlyParameters(url.searchParams, []);
+          const rows = await listPublicWorkshops(d.db);
+          const tops = await d.db.all<{ workshop_id: number; id: string }>(
+            `SELECT p.workshop_id, p.id FROM public_projects p
+              WHERE p.id = (SELECT p2.id FROM public_projects p2 WHERE p2.workshop_id = p.workshop_id ORDER BY p2.is_featured DESC, p2.published_at DESC, p2.id DESC LIMIT 1)`);
+          const withCovers = await listPublicWithCovers(d.db, base, tops.map((t) => ({ id: t.id, slug: "", title: "", description: "", category: "", published_at: "" })));
+          const coverOf = new Map(tops.map((t, i) => [t.workshop_id, withCovers[i].cover]));
+          const workshops = rows.map((w) => {
+            const s = settingsFromJson(w.settings);
+            return { handle: w.handle, name: s.logo || w.name, works: w.works, palette: s.palette ?? null, cover: coverOf.get(w.id) ?? [] };
+          });
+          return out(200, { workshops }, { "cache-control": "public, max-age=60" });
+        }
         if (m === "POST" && p === "/api/public/inquiries") {
           const body = inquiryBody(await readJsonObject(req, INQUIRY_JSON_LIMIT));
           if (body.website) {
@@ -226,16 +268,22 @@ export function createApp(d: Deps) {
           return out(r.duplicate ? 200 : 201, { id: r.discarded ? undefined : r.id });
         }
         if (m === "GET" && p === "/api/public/projects") {
-          onlyParameters(url.searchParams, ["lang", "category", "limit"]);
+          onlyParameters(url.searchParams, ["lang", "category", "limit", "workshop"]);
           const locale = localeParameter(url.searchParams);
           const category = singleParameter(url.searchParams, "category");
           if (category !== undefined) stringField(category, 1, 64, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
-          const rows = await listPublic(d.db, { locale, categorySlug: category, limit: parseLimit(url.searchParams, 24, 60) });
+          const limit = parseLimit(url.searchParams, 24, 60);
+          const w = await publicWorkshop();
+          if (!w) return out(404, { error: "not_found" });
+          const rows = await listPublic(d.db, { locale, categorySlug: category, limit, workshopId: w.id });
           return out(200, { projects: await listPublicWithCovers(d.db, base, rows) });
         }
         if (m === "GET" && (g0 = p.match(/^\/api\/public\/projects\/([a-z0-9]+(?:-[a-z0-9]+)*)$/))) {
-          onlyParameters(url.searchParams, ["lang"]);
-          const project = await getPublicProject(d.db, { locale: localeParameter(url.searchParams), slug: g0[1], base });
+          onlyParameters(url.searchParams, ["lang", "workshop"]);
+          const locale = localeParameter(url.searchParams);
+          const w = await publicWorkshop();
+          if (!w) return out(404, { error: "not_found" });
+          const project = await getPublicProject(d.db, { locale, slug: g0[1], base, workshopId: w.id });
           return project ? out(200, { project }) : out(404, { error: "not_found" });
         }
         if (!p.startsWith("/api/admin/")) return out(404, { error: "not_found" });
@@ -244,38 +292,106 @@ export function createApp(d: Deps) {
         // from an allowed origin. Browsers always send Origin on POST/PUT/PATCH/DELETE. Dev-token mode is exempt: its custom
         // x-dev-token header can never be attached by another site without a CORS preflight, which is refused above.
         if (d.env.AUTH_MODE !== "dev" && MUTATING.has(m) && !originAllowed) return fail("origin_denied", 403);
-        if (d.env.AUTH_MODE === "password" && m === "POST" && p === "/api/admin/login") {
-          // Shared admin password. Counted before checking: at most LOGIN_MAX_PER_IP attempts per 10 minutes from one address
-          // and LOGIN_MAX_TOTAL from everywhere together, so guessing the password is impractical.
+        const secret = accountSecret(d.env);
+        const clientIdentity = () => req.headers.get("cf-connecting-ip")?.trim() || (d.env.ENVIRONMENT === "development" ? "local-development" : "");
+        const rateLimited = (nowMs: number) => {
+          const retryAfter = Math.max(1, Math.ceil((INQUIRY_RATE_WINDOW_MS - nowMs % INQUIRY_RATE_WINDOW_MS) / 1000));
+          return out(429, { error: "rate_limited", message: messageForCode(lang, "rate_limited") }, { "retry-after": String(retryAfter) });
+        };
+        if (m === "POST" && p === "/api/admin/login" && (d.env.AUTH_MODE === "password" || secret)) {
+          // { login, password }: a workshop owner (login = the profile's handle). { password } alone: the shared admin password.
+          // Counted before checking: at most LOGIN_MAX_PER_IP attempts per 10 minutes from one address and LOGIN_MAX_TOTAL
+          // from everywhere together, so guessing a password is impractical.
           assertSafeConfig(d.env);
           const body = await readJsonObject(req, SMALL_JSON_LIMIT);
-          onlyFields(body, ["password"]);
+          onlyFields(body, ["login", "password"]);
           const password = stringField(body.password, 1, 256);
-          const identity = req.headers.get("cf-connecting-ip")?.trim() || (d.env.ENVIRONMENT === "development" ? "local-development" : "");
+          const login = body.login === undefined || body.login === "" ? "" : stringField(body.login, 1, 64);
+          const identity = clientIdentity();
           if (!identity) return out(503, { error: "temporarily_unavailable", message: messageForCode(lang, "temporarily_unavailable") });
           const nowMs = d.clock.now().getTime();
           const allowed = await consumeRateLimit(d.db, `login:${identity}`, nowMs, LOGIN_MAX_PER_IP)
             && await consumeRateLimit(d.db, "login:all", nowMs, LOGIN_MAX_TOTAL);
-          if (!allowed) {
-            const retryAfter = Math.max(1, Math.ceil((INQUIRY_RATE_WINDOW_MS - nowMs % INQUIRY_RATE_WINDOW_MS) / 1000));
-            return out(429, { error: "rate_limited", message: messageForCode(lang, "rate_limited") }, { "retry-after": String(retryAfter) });
+          if (!allowed) return rateLimited(nowMs);
+          if (login) {
+            if (!secret) return fail("bad_password", 401);
+            const r = await loginAccount(d.db, d.clock, login, password);
+            if (!r.ok) return fail(r.reason, r.reason === "account_blocked" ? 403 : 401);
+            const token = await createAccountSession(secret, r.account, Math.floor(nowMs / 1000));
+            return out(200, { email: `account:${r.account.handle}` }, { "set-cookie": accountCookie(token) });
           }
+          if (d.env.AUTH_MODE !== "password") return fail("bad_password", 401);
           if (!(await verifyPassword(password, d.env.ADMIN_PASSWORD_HASH!))) return fail("bad_password", 401);
           const token = await createSession(d.env.ADMIN_PASSWORD_HASH!, Math.floor(nowMs / 1000));
           await d.db.batch([auditStmtFor(d, PASSWORD_ACTOR, "auth.login", {})]);
           return out(200, { email: PASSWORD_ACTOR }, { "set-cookie": sessionCookie(token) });
         }
-        if (d.env.AUTH_MODE === "password" && m === "POST" && p === "/api/admin/logout") {
-          return out(200, {}, { "set-cookie": clearedSessionCookie() });
+        if (m === "POST" && p === "/api/admin/logout" && (d.env.AUTH_MODE === "password" || secret)) {
+          // Ends both kinds of login in this browser (two Set-Cookie headers, so a plain object of headers is not enough).
+          const headers = new Headers({ "content-type": "application/json", "cache-control": "no-store", ...cors });
+          headers.append("set-cookie", clearedSessionCookie());
+          headers.append("set-cookie", clearedAccountCookie());
+          return new Response("{}", { status: 200, headers });
         }
-        let actor: Actor;
-        try { actor = (await authenticate(req, d.env, { jwks: d.jwks, nowSec: Math.floor(d.clock.now().getTime() / 1000) })).email; }
+        if (m === "POST" && p === "/api/admin/register") {
+          // A new workshop opens its own profile. Limited per address and in total, so nobody can flood the site with profiles.
+          if (!secret) return out(404, { error: "not_found" });
+          const body = await readJsonObject(req, SMALL_JSON_LIMIT);
+          onlyFields(body, ["handle", "name", "phone", "password"]);
+          const registration = {
+            handle: stringField(body.handle, 0, 64).trim().toLowerCase(), name: stringField(body.name, 0, 100),
+            phone: stringField(body.phone, 0, 32), password: stringField(body.password, 0, 256),
+          };
+          const identity = clientIdentity();
+          if (!identity) return out(503, { error: "temporarily_unavailable", message: messageForCode(lang, "temporarily_unavailable") });
+          const nowMs = d.clock.now().getTime();
+          const allowed = await consumeRateLimit(d.db, `register:${identity}`, nowMs, REGISTER_MAX_PER_IP)
+            && await consumeRateLimit(d.db, "register:all", nowMs, REGISTER_MAX_TOTAL);
+          if (!allowed) return rateLimited(nowMs);
+          const r = await registerWorkshop(d.db, d.clock, d.newId, registration);
+          if (!r.ok) {
+            const first = r.reasons[0];
+            return out(first === "handle_taken" ? 409 : 422, { error: first, message: messageForCode(lang, first), reasons: r.reasons.map((c) => ({ error: c, message: messageForCode(lang, c) })) });
+          }
+          const row = await d.db.first<{ password_hash: string }>("SELECT password_hash FROM accounts WHERE id = ?", [r.accountId]);
+          const token = await createAccountSession(secret, { id: r.accountId, password_hash: row!.password_hash }, Math.floor(nowMs / 1000));
+          return out(201, { handle: registration.handle }, { "set-cookie": accountCookie(token) });
+        }
+
+        // Who is asking, and which workshop the request may touch. A workshop owner's login cookie comes first; otherwise the
+        // site's own login (password, Cloudflare Access or the local dev token) is the developer, working as USTA or, with the
+        // x-workshop header, as the workshop they are helping.
+        const nowSec = Math.floor(d.clock.now().getTime() / 1000);
+        const resolveScope = async (): Promise<Scope> => {
+          if (secret) {
+            const token = accountTokenFromCookie(req.headers.get("cookie"));
+            const account = token ? await accountFromSession(d.db, secret, token, nowSec) : null;
+            if (account) {
+              if (account.status !== "active") throw new AuthError("account_blocked");
+              return { actor: `account:${account.handle}`, workshopId: account.workshop_id, handle: account.handle, name: account.name, platform: false };
+            }
+          }
+          const { email } = await authenticate(req, d.env, { jwks: d.jwks, nowSec });
+          const as = req.headers.get("x-workshop")?.trim().toLowerCase();
+          const w = as ? await workshopByHandle(d.db, as) : await workshopById(d.db, MAIN_WORKSHOP_ID);
+          if (!w) return invalidRequest();
+          return { actor: email, workshopId: w.id, handle: w.handle, name: w.name, platform: true };
+        };
+        let scope: Scope;
+        try { scope = await resolveScope(); }
         catch (e) {
           // `login` tells the panel which login screen to show (password form, or the Cloudflare Access button).
-          if (e instanceof AuthError) return out(401, { error: "auth_denied", message: messageForCode(lang, "auth_denied"), login: d.env.AUTH_MODE === "password" ? "password" : "access" });
+          if (e instanceof AuthError) {
+            const code = e.code === "account_blocked" ? "account_blocked" : "auth_denied";
+            return out(401, { error: code, message: messageForCode(lang, code), login: d.env.AUTH_MODE === "password" ? "password" : "access", accounts: Boolean(secret) });
+          }
           throw e;
         }
-        if (m === "GET" && p === "/api/admin/me") return out(200, { email: actor });
+        const actor: Actor = scope.actor;
+        const ws = scope.workshopId;
+        if (m === "GET" && p === "/api/admin/me") {
+          return out(200, { email: actor, role: scope.platform ? "platform" : "workshop", workshop: { handle: scope.handle, name: scope.name }, main: ws === MAIN_WORKSHOP_ID, login: d.env.AUTH_MODE === "password" ? "password" : d.env.AUTH_MODE });
+        }
         if (m === "GET" && p === "/api/admin/login") {
           // "Log in" button of the admin panel: Cloudflare Access asks for the e-mail code before this point; afterwards the
           // browser is sent back to the panel. Only the API's own origin or an allowed origin is accepted (no open redirect).
@@ -290,9 +406,10 @@ export function createApp(d: Deps) {
           onlyParameters(url.searchParams, ["status", "limit", "offset"]);
           const status = (singleParameter(url.searchParams, "status") ?? "all") as AdminStatus;
           if (!ADMIN_STATUSES.includes(status)) invalidRequest();
-          return out(200, await listAdminProjects(d.db, { status, limit: parseLimit(url.searchParams, 30, 100), offset: parseOffset(url.searchParams), base }));
+          return out(200, await listAdminProjects(d.db, { status, limit: parseLimit(url.searchParams, 30, 100), offset: parseOffset(url.searchParams), base, workshopId: ws }));
         }
         if (m === "GET" && p === "/api/admin/backup/export") {
+          if (!scope.platform) return fail("forbidden", 403); // the whole database: every workshop's data
           // Manual "Download backup": the whole database as JSON. Contains customer inquiries, so it is never cached.
           const exp = await exportDatabase(d.db, d.clock);
           await d.db.batch([auditStmtFor(d, actor, "backup.manual_export", { sha256: exp.sha256 })]);
@@ -309,9 +426,11 @@ export function createApp(d: Deps) {
         };
         let g: RegExpMatchArray | null;
         const done = (r: { ok: true } | { ok: false; reason: string }, okStatus = 200, body: unknown = { ok: true }) => (r.ok ? out(okStatus, body) : fail(r.reason));
-        if (m === "POST" && p === "/api/admin/projects") { const b = createProjectBody(await json()); await knownLocales(b.translations); const id = b.id ?? d.newId(); return done(await createProject(d.db, d.clock, actor, { ...b, id }), 201, { id }); }
+        if (m === "POST" && p === "/api/admin/projects") { const b = createProjectBody(await json()); await knownLocales(b.translations); const id = b.id ?? d.newId(); return done(await createProject(d.db, d.clock, actor, { ...b, id, workshopId: ws }), 201, { id }); }
         if ((g = p.match(/^\/api\/admin\/projects\/([\w-]+)(?:\/(restore|publish|unpublish|image-order))?$/))) {
           const [, id, action] = g;
+          // Another workshop's work answers exactly like one that does not exist.
+          if (!(await ownsProject(d.db, ws, id))) return fail("not_found");
           if (m === "GET" && !action) { const r = await getAdminProject(d.db, id, base); return r ? out(200, { project: r }) : fail("not_found"); }
           if (m === "PATCH" && !action) { const patch = patchProjectBody(await json()); await knownLocales(patch.translations); return done(await updateProject(d.db, d.clock, actor, id, patch)); }
           if (m === "DELETE" && !action) return done(await deleteProject(d.db, d.clock, actor, id));
@@ -331,9 +450,13 @@ export function createApp(d: Deps) {
             return done(await reorderImages(d.db, d.clock, actor, id, ids));
           }
         }
-        if (m === "POST" && p === "/api/admin/images") { const b = registerImageBody(await json(SMALL_JSON_LIMIT)); const id = b.id ?? d.newId(); return done(await registerImage(d.db, d.clock, actor, { ...b, id }), 201, { id }); }
+        if (m === "POST" && p === "/api/admin/images") { const b = registerImageBody(await json(SMALL_JSON_LIMIT)); if (!(await ownsProject(d.db, ws, b.projectId))) return fail("not_found"); const id = b.id ?? d.newId(); return done(await registerImage(d.db, d.clock, actor, { ...b, id }), 201, { id }); }
         if ((g = p.match(/^\/api\/admin\/images\/([\w-]+)(?:\/(original|multipart|complete|verify|cover|variants\/([^/]+)))?$/))) {
           const [, id, action, width] = g;
+          // Another workshop's photo answers exactly like one that does not exist. A photo version is checked after its
+          // size and body (as before), every other action right away.
+          const mine = () => ownsImage(d.db, ws, id);
+          if (!(m === "PUT" && width) && !(await mine())) return fail("not_found");
           if (m === "DELETE" && !action) return done(await deleteImage(d.db, d.clock, actor, d.publicStore, id));
           if (m === "POST" && action === "cover") return done(await setCover(d.db, d.clock, actor, id));
           if (m === "GET" && !action) { const r = await getImage(d.db, id); return r ? out(200, { id: r.id, upload: r.upload_status, integrity: r.integrity_status, integrityMethod: r.integrity_method, backup: r.backup_status }) : fail("not_found"); }
@@ -352,24 +475,84 @@ export function createApp(d: Deps) {
             const variantWidth = Number(width);
             if (!Number.isSafeInteger(variantWidth) || variantWidth < 1 || variantWidth > 8192) invalidRequest();
             const sha = req.headers.get("x-sha256") ?? "";
-            const r = await uploadVariant({ db: d.db, clock: d.clock, publicStore: d.publicStore, actor, imageId: id, width: variantWidth, bytes: await readBinaryBody(req, MAX_VARIANT_BYTES), sha256: sha });
+            const bytes = await readBinaryBody(req, MAX_VARIANT_BYTES);
+            if (!(await mine())) return fail("not_found");
+            const r = await uploadVariant({ db: d.db, clock: d.clock, publicStore: d.publicStore, actor, imageId: id, width: variantWidth, bytes, sha256: sha });
             return r.ok ? out(200, { ok: true }) : fail(r.reason);
           }
         }
         if ((g = p.match(/^\/api\/admin\/uploads\/([\w-]+)\/parts\/(\d+)$/)) && m === "PUT") {
+          if (!(await ownsUploadSession(d.db, ws, g[1]))) return fail("no_session");
           const r = await putPart({ db: d.db, clock: d.clock, store: d.originals, sessionId: g[1], partNumber: Number(g[2]), bytes: await readBinaryBody(req, MAX_MULTIPART_PART_BYTES), clientMd5: req.headers.get("x-part-md5") ?? "", requireNoGps: d.requireNoGps });
           return r.ok ? out(200, { ok: true }) : fail(r.reason);
         }
-        if (m === "GET" && p === "/api/admin/site") return out(200, { settings: await readSiteSettings(d.db) });
+        // ---------- Categories of this workshop ----------
+        if (m === "GET" && p === "/api/admin/categories") return out(200, { categories: await listWorkshopCategories(d.db, ws) });
+        if (m === "POST" && p === "/api/admin/categories") {
+          const body = await json(SMALL_JSON_LIMIT);
+          onlyFields(body, ["names"]);
+          const names = categoryNames(body.names);
+          if (!names) return fail("category_name_invalid", 422);
+          const r = await addCategory(d.db, d.clock, scope, names);
+          return r.ok ? out(201, { id: r.id }) : fail(r.reason);
+        }
+        if (m === "PUT" && p === "/api/admin/categories/order") {
+          const body = await json(SMALL_JSON_LIMIT);
+          onlyFields(body, ["ids"]);
+          if (!Array.isArray(body.ids) || body.ids.length > 100) invalidRequest();
+          return done(await reorderCategories(d.db, d.clock, scope, (body.ids as unknown[]).map((v) => integerField(v, 1, Number.MAX_SAFE_INTEGER))));
+        }
+        if ((g = p.match(/^\/api\/admin\/categories\/(\d{1,12})$/))) {
+          const id = Number(g[1]);
+          if (m === "PATCH") {
+            const body = await json(SMALL_JSON_LIMIT);
+            onlyFields(body, ["names"]);
+            const names = categoryNames(body.names);
+            if (!names) return fail("category_name_invalid", 422);
+            return done(await renameCategory(d.db, d.clock, scope, id, names));
+          }
+          if (m === "DELETE") return done(await deleteCategory(d.db, d.clock, scope, id));
+        }
+
+        // ---------- The owner's own password ----------
+        if (m === "POST" && p === "/api/admin/account/password") {
+          if (scope.platform || !secret) return fail("forbidden", 403);
+          const body = await json(SMALL_JSON_LIMIT);
+          onlyFields(body, ["current", "password"]);
+          const r = await changeOwnPassword(d.db, d.clock, scope, stringField(body.current, 1, 256), stringField(body.password, 0, 256));
+          if (!r.ok) return fail(r.reason, r.reason === "bad_password" ? 401 : 422);
+          // The old login cookie stopped working with the old password: hand out a new one, so the owner stays logged in.
+          return out(200, { ok: true }, { "set-cookie": accountCookie(await createAccountSession(secret, r.account, nowSec)) });
+        }
+
+        // ---------- Developer panel: every workshop ----------
+        if (p.startsWith("/api/admin/platform/")) {
+          if (!scope.platform) return fail("forbidden", 403);
+          if (m === "GET" && p === "/api/admin/platform/workshops") return out(200, { workshops: await listAllWorkshops(d.db) });
+          if (m === "POST" && (g = p.match(/^\/api\/admin\/platform\/workshops\/([a-z0-9-]{3,30})\/(status|password)$/))) {
+            const body = await json(SMALL_JSON_LIMIT);
+            if (g[2] === "status") {
+              onlyFields(body, ["status"]);
+              if (body.status !== "active" && body.status !== "blocked") invalidRequest();
+              return done(await setWorkshopStatus(d.db, d.clock, actor, g[1], body.status as "active" | "blocked"));
+            }
+            onlyFields(body, ["password"]);
+            return done(await resetAccountPassword(d.db, d.clock, actor, g[1], stringField(body.password, 0, 256)));
+          }
+          return out(404, { error: "not_found" });
+        }
+
+        if (m === "GET" && p === "/api/admin/site") return out(200, { settings: await readSiteSettings(d.db, ws) });
         if (m === "PUT" && p === "/api/admin/site") {
           const body = await json(SMALL_JSON_LIMIT * 16);
           onlyFields(body, ["settings"]);
           const parsed = parseSiteSettings(body.settings);
           if (!parsed.ok) return out(422, { error: "request_invalid", message: messageForCode(lang, "request_invalid"), fields: parsed.fields });
-          await saveSiteSettings(d.db, d.clock, actor, parsed.value);
+          await saveSiteSettings(d.db, d.clock, actor, parsed.value, ws);
           return out(200, { settings: parsed.value });
         }
         if (m === "GET" && p === "/api/admin/audit") {
+          if (!scope.platform) return fail("forbidden", 403);
           onlyParameters(url.searchParams, ["limit"]);
           return out(200, { entries: await listAudit(d.db, parseLimit(url.searchParams, 100, 200)) });
         }

@@ -6,7 +6,7 @@ import { applyBackupEvent } from "../../../../packages/shared/src/status.ts";
 import { getImage, rowToState } from "../uploads/images.ts";
 
 /** Parents before children, so foreign keys are satisfied on restore. */
-export const TABLE_ORDER = ["locales", "required_variant_widths", "categories", "category_translations", "projects", "project_translations", "images", "image_variants", "inquiries", "inquiry_rate_limits", "upload_sessions", "upload_parts", "verification_jobs", "settings", "backup_runs", "audit_log"] as const;
+export const TABLE_ORDER = ["locales", "required_variant_widths", "workshops", "accounts", "categories", "category_translations", "projects", "project_translations", "images", "image_variants", "inquiries", "inquiry_rate_limits", "upload_sessions", "upload_parts", "verification_jobs", "settings", "backup_runs", "audit_log"] as const;
 export interface DbExport { format: 1; createdAt: string; counts: Record<string, number>; tables: Record<string, Record<string, unknown>[]> }
 export interface ManifestEntry { store: "originals" | "public"; key: string; size: number; sha256: string }
 

@@ -53,7 +53,9 @@ export async function verifyAccessJwt(token: string, cfg: AccessConfig, nowSec: 
   return { email };
 }
 
-export interface AuthEnv { ENVIRONMENT?: string; AUTH_MODE?: string; ACCESS_TEAM_DOMAIN?: string; ACCESS_AUD?: string; ADMIN_EMAILS?: string; DEV_ADMIN_TOKEN?: string; DEV_ADMIN_EMAIL?: string; ADMIN_PASSWORD_HASH?: string }
+/** SESSION_SECRET (optional, 16+ characters): key for the login cookies of workshop accounts. Without it the key is
+ * ADMIN_PASSWORD_HASH (password mode) or DEV_ADMIN_TOKEN (dev mode); then a new admin password also logs every workshop out. */
+export interface AuthEnv { ENVIRONMENT?: string; AUTH_MODE?: string; ACCESS_TEAM_DOMAIN?: string; ACCESS_AUD?: string; ADMIN_EMAILS?: string; DEV_ADMIN_TOKEN?: string; DEV_ADMIN_EMAIL?: string; ADMIN_PASSWORD_HASH?: string; SESSION_SECRET?: string }
 
 /** The name recorded in the audit log for actions made with the shared password. */
 export const PASSWORD_ACTOR = "admin";

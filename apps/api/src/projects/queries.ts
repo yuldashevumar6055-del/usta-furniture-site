@@ -40,9 +40,10 @@ async function imagesFor(db: Db, projectId: string, base: string, onlyVerified: 
 }
 
 // ---------- Categories ----------
-export async function listCategories(db: Db) {
-  const cats = await db.all<{ id: number; slug: string; sort_order: number }>("SELECT id, slug, sort_order FROM categories ORDER BY sort_order, id");
-  const names = await db.all<{ category_id: number; locale: string; name: string }>("SELECT category_id, locale, name FROM category_translations");
+/** The categories of one workshop (default 1 = USTA). */
+export async function listCategories(db: Db, workshopId = 1) {
+  const cats = await db.all<{ id: number; slug: string; sort_order: number }>("SELECT id, slug, sort_order FROM categories WHERE workshop_id = ? ORDER BY sort_order, id", [workshopId]);
+  const names = await db.all<{ category_id: number; locale: string; name: string }>("SELECT t.category_id, t.locale, t.name FROM category_translations t JOIN categories c ON c.id = t.category_id WHERE c.workshop_id = ?", [workshopId]);
   return cats.map((c) => ({ id: c.id, slug: c.slug, names: Object.fromEntries(names.filter((n) => n.category_id === c.id).map((n) => [n.locale, n.name])) }));
 }
 
@@ -53,11 +54,11 @@ export async function listPublicWithCovers(db: Db, base: string, rows: { id: str
 }
 
 /** One published project by slug, or null. Visibility is decided by the same public_projects view as the list. */
-export async function getPublicProject(db: Db, opts: { locale: string; slug: string; base: string }) {
+export async function getPublicProject(db: Db, opts: { locale: string; slug: string; base: string; workshopId?: number }) {
   const p = await db.first<{ id: string; slug: string; title: string; description: string; category: string; year: number | null; published_at: string }>(
     `SELECT p.id, p.slug, t.title, t.description, c.slug AS category, p.year, p.published_at
        FROM public_projects p JOIN project_translations t ON t.project_id = p.id AND t.locale = ?
-       JOIN categories c ON c.id = p.category_id WHERE p.slug = ?`, [opts.locale, opts.slug]);
+       JOIN categories c ON c.id = p.category_id WHERE p.slug = ? AND p.workshop_id = ?`, [opts.locale, opts.slug, opts.workshopId ?? 1]);
   if (!p) return null;
   const images = (await imagesFor(db, p.id, opts.base, true)).map((i) => ({ id: i.id, isCover: i.is_cover === 1, variants: i.variants.map(({ width, format, url }) => ({ width, format, url })) }));
   return { ...p, images };
@@ -73,7 +74,8 @@ const STATUS_WHERE: Record<AdminStatus, string> = {
 };
 
 /** Every project the admin can see, newest change first, with both titles, readiness and a small cover. */
-export async function listAdminProjects(db: Db, opts: { status: AdminStatus; limit: number; offset: number; base: string }) {
+export async function listAdminProjects(db: Db, opts: { status: AdminStatus; limit: number; offset: number; base: string; workshopId?: number }) {
+  const workshopId = opts.workshopId ?? 1;
   const rows = await db.all<{ id: string; slug: string; category: string; category_id: number; is_featured: number; published_at: string | null; deleted_at: string | null; updated_at: string; title_uz: string | null; title_ru: string | null; ready: number; image_count: number; missing_variants: number; visible: number }>(
     `SELECT p.id, p.slug, c.slug AS category, p.category_id, p.is_featured, p.published_at, p.deleted_at, p.updated_at,
             tu.title AS title_uz, tr.title AS title_ru, pp.ready, pp.image_count, pp.missing_variants,
@@ -82,14 +84,14 @@ export async function listAdminProjects(db: Db, opts: { status: AdminStatus; lim
        JOIN project_publishability pp ON pp.project_id = p.id
        LEFT JOIN project_translations tu ON tu.project_id = p.id AND tu.locale = 'uz'
        LEFT JOIN project_translations tr ON tr.project_id = p.id AND tr.locale = 'ru'
-      WHERE ${STATUS_WHERE[opts.status]}
-      ORDER BY p.updated_at DESC, p.id DESC LIMIT ? OFFSET ?`, [opts.limit + 1, opts.offset]);
+      WHERE ${STATUS_WHERE[opts.status]} AND p.workshop_id = ?
+      ORDER BY p.updated_at DESC, p.id DESC LIMIT ? OFFSET ?`, [workshopId, opts.limit + 1, opts.offset]);
   const page = rows.slice(0, opts.limit);
   const covers = await coversFor(db, page.map((r) => r.id), opts.base);
   const counts = await db.first<{ drafts: number; published: number; trash: number }>(
     `SELECT SUM(CASE WHEN deleted_at IS NULL AND published_at IS NULL THEN 1 ELSE 0 END) AS drafts,
             SUM(CASE WHEN deleted_at IS NULL AND published_at IS NOT NULL THEN 1 ELSE 0 END) AS published,
-            SUM(CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END) AS trash FROM projects`);
+            SUM(CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END) AS trash FROM projects WHERE workshop_id = ?`, [workshopId]);
   return {
     projects: page.map((r) => ({
       id: r.id, slug: r.slug, category: r.category, categoryId: r.category_id, featured: r.is_featured === 1,

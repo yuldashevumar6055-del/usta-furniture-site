@@ -3,7 +3,8 @@ import { iso } from "../ports.ts";
 import { auditStmt } from "../audit.ts";
 
 export type Translations = Record<string, { title: string; description: string }>;
-export interface NewProject { id: string; categoryId: number; slug: string; year?: number | null; featured?: boolean; translations: Translations }
+/** `workshopId`: the owner (migrations/0008_workshops.sql). Default 1 = USTA, as before the platform existed. */
+export interface NewProject { id: string; categoryId: number; slug: string; year?: number | null; featured?: boolean; translations: Translations; workshopId?: number }
 export type PublishResult = { ok: true } | { ok: false; reasons: string[] };
 
 export const TRASH_DAYS = 30;
@@ -16,23 +17,25 @@ function constraintCode(e: unknown): string | null {
   if (/UNIQUE/i.test(msg) && /slug/i.test(msg)) return "slug_taken";
   return null; // other constraint errors (e.g. an unknown locale) are real bugs and stay errors
 }
-const categoryExists = async (db: Db, id: number) => (await db.first("SELECT 1 FROM categories WHERE id = ?", [id])) !== null;
+/** The category exists AND belongs to the same workshop: a work can never be filed under another workshop's category. */
+const categoryExists = async (db: Db, id: number, workshopId: number) => (await db.first("SELECT 1 FROM categories WHERE id = ? AND workshop_id = ?", [id, workshopId])) !== null;
 async function guarded(run: () => Promise<void>): Promise<Outcome> {
   try { await run(); return { ok: true }; }
   catch (e) { const code = constraintCode(e); if (code) return { ok: false, reason: code }; throw e; }
 }
 /** Existence check BEFORE writing, so the audit log never records actions on projects that do not exist (known bug #1). */
-async function projectState(db: Db, id: string): Promise<{ deleted: boolean } | null> {
-  const r = await db.first<{ deleted_at: string | null }>("SELECT deleted_at FROM projects WHERE id = ?", [id]);
-  return r ? { deleted: r.deleted_at !== null } : null;
+async function projectState(db: Db, id: string): Promise<{ deleted: boolean; workshopId: number } | null> {
+  const r = await db.first<{ deleted_at: string | null; workshop_id: number }>("SELECT deleted_at, workshop_id FROM projects WHERE id = ?", [id]);
+  return r ? { deleted: r.deleted_at !== null, workshopId: r.workshop_id } : null;
 }
 
 export async function createProject(db: Db, clock: Clock, actor: Actor, p: NewProject): Promise<Outcome> {
-  if (!(await categoryExists(db, p.categoryId))) return { ok: false, reason: "category_not_found" };
+  const workshopId = p.workshopId ?? 1;
+  if (!(await categoryExists(db, p.categoryId, workshopId))) return { ok: false, reason: "category_not_found" };
   const now = iso(clock);
   const stmts = [
-    { sql: "INSERT INTO projects (id, category_id, slug, year, is_featured, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
-      params: [p.id, p.categoryId, p.slug, p.year ?? null, p.featured ? 1 : 0, now, now] },
+    { sql: "INSERT INTO projects (id, category_id, slug, year, is_featured, created_at, updated_at, workshop_id) VALUES (?,?,?,?,?,?,?,?)",
+      params: [p.id, p.categoryId, p.slug, p.year ?? null, p.featured ? 1 : 0, now, now, workshopId] },
     ...Object.entries(p.translations).map(([locale, t]) => ({
       sql: "INSERT INTO project_translations (project_id, locale, title, description) VALUES (?,?,?,?)", params: [p.id, locale, t.title, t.description] })),
     auditStmt(clock, actor, "project.create", "project", p.id, { slug: p.slug, locales: Object.keys(p.translations) }),
@@ -45,7 +48,7 @@ export async function updateProject(db: Db, clock: Clock, actor: Actor, id: stri
   const state = await projectState(db, id);
   if (!state) return { ok: false, reason: "not_found" };
   if (state.deleted) return { ok: false, reason: "in_trash" };
-  if (patch.categoryId !== undefined && !(await categoryExists(db, patch.categoryId))) return { ok: false, reason: "category_not_found" };
+  if (patch.categoryId !== undefined && !(await categoryExists(db, patch.categoryId, state.workshopId))) return { ok: false, reason: "category_not_found" };
   const sets: string[] = ["updated_at = ?"]; const params: unknown[] = [iso(clock)]; const changed: string[] = [];
   if (patch.categoryId !== undefined) { sets.push("category_id = ?"); params.push(patch.categoryId); changed.push("category"); }
   if (patch.slug !== undefined) { sets.push("slug = ?"); params.push(patch.slug); changed.push("slug"); }
@@ -115,10 +118,10 @@ export async function unpublishProject(db: Db, clock: Clock, actor: Actor, id: s
 }
 
 /** Visitors only ever read this: the view re-checks translations and verified variants on every read. */
-export async function listPublic(db: Db, opts: { locale: string; categorySlug?: string; limit?: number; cursor?: { publishedAt: string; id: string } }) {
+export async function listPublic(db: Db, opts: { locale: string; categorySlug?: string; limit?: number; cursor?: { publishedAt: string; id: string }; workshopId?: number }) {
   const requestedLimit = opts.limit ?? 24;
   const limit = Number.isSafeInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 60) : 24;
-  const where: string[] = ["t.locale = ?"]; const params: unknown[] = [opts.locale];
+  const where: string[] = ["t.locale = ?", "p.workshop_id = ?"]; const params: unknown[] = [opts.locale, opts.workshopId ?? 1];
   if (opts.categorySlug) { where.push("c.slug = ?"); params.push(opts.categorySlug); }
   if (opts.cursor) { where.push("(p.published_at < ? OR (p.published_at = ? AND p.id < ?))"); params.push(opts.cursor.publishedAt, opts.cursor.publishedAt, opts.cursor.id); }
   return db.all<{ id: string; slug: string; title: string; description: string; category: string; published_at: string; featured: number }>(

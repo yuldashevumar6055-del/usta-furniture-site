@@ -32,7 +32,7 @@ const wrong = (raw: unknown) => { const r = parseSiteSettings(raw); return r.ok 
 
 test("API: nothing saved yet, then save, read in public and replace", async () => {
   const { call, db } = setup();
-  assert.deepEqual((await call("GET", "/api/public/site", undefined, {})).body, { settings: {} });
+  assert.deepEqual((await call("GET", "/api/public/site", undefined, {})).body, { settings: {}, workshop: { handle: "usta", name: "USTA" } });
   const put = await call("PUT", "/api/admin/site", { settings: SAMPLE });
   assert.equal(put.status, 200); assert.deepEqual(put.body.settings, SAMPLE);
   assert.deepEqual((await call("GET", "/api/public/site", undefined, {})).body.settings, SAMPLE);
@@ -59,8 +59,8 @@ test("API: wrong values are refused with the field names and nothing is saved", 
 test("API: a damaged stored value does not break the website", async () => {
   const { call, db } = setup();
   for (const value of ["{", "[]", '{"palette":"pink"}']) {
-    await db.run("INSERT INTO settings (key, value, updated_at) VALUES ('site.settings', ?, '') ON CONFLICT(key) DO UPDATE SET value = excluded.value", [value]);
-    assert.deepEqual((await call("GET", "/api/public/site")).body, { settings: {} }, value);
+    await db.run("UPDATE workshops SET settings = ? WHERE id = 1", [value]);
+    assert.deepEqual((await call("GET", "/api/public/site")).body, { settings: {}, workshop: { handle: "usta", name: "USTA" } }, value);
   }
 });
 
