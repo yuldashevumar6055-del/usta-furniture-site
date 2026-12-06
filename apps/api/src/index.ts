@@ -613,7 +613,10 @@ export function createApp(d: Deps) {
         return out(404, { error: "not_found" });
       } catch (e) {
         if (e instanceof HttpInputError) return fail(e.code, e.status);
-        return out(500, { error: "internal", message: messageForCode(lang, "generic") }); // details are never sent to the browser
+        // Details are never sent to the browser, but the server log keeps them (wrangler tail, Workers Logs), so a
+        // failure that only happens on Cloudflare can be found. No request data is logged, only the error itself.
+        console.error("api_internal_error", m, p, e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 500) : String(e).slice(0, 200));
+        return out(500, { error: "internal", message: messageForCode(lang, "generic") });
       }
     },
   };
