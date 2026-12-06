@@ -228,9 +228,14 @@ export function createApp(d: Deps) {
           // The directory: every workshop with at least one work on the site, with the cover of its best work.
           onlyParameters(url.searchParams, []);
           const rows = await listPublicWorkshops(d.db);
+          // One pass over the published works. (A per-work subquery here read every work once per work: with 165 works
+          // that was ~560 000 database rows per request and used up the whole D1 free daily limit.)
           const tops = await d.db.all<{ workshop_id: number; id: string }>(
-            `SELECT p.workshop_id, p.id FROM public_projects p
-              WHERE p.id = (SELECT p2.id FROM public_projects p2 WHERE p2.workshop_id = p.workshop_id ORDER BY p2.is_featured DESC, p2.published_at DESC, p2.id DESC LIMIT 1)`);
+            `SELECT workshop_id, id FROM (
+               SELECT p.workshop_id, p.id,
+                      ROW_NUMBER() OVER (PARTITION BY p.workshop_id ORDER BY p.is_featured DESC, p.published_at DESC, p.id DESC) AS n
+                 FROM public_projects p)
+              WHERE n = 1`);
           const withCovers = await listPublicWithCovers(d.db, base, tops.map((t) => ({ id: t.id, slug: "", title: "", description: "", category: "", published_at: "" })));
           const coverOf = new Map(tops.map((t, i) => [t.workshop_id, withCovers[i].cover]));
           const workshops = rows.map((w) => {
