@@ -2,27 +2,66 @@
 
 // The 3D half of the hero. It owns no animation logic: every frame it copies the self-playing Stage (see models.ts)
 // onto real meshes, the camera and the lights.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { applyWoodUV, createWoodMaps } from "./wood";
+import { applyWoodUV, createWoodMapsAsync, yieldNow } from "./wood";
 import { ALL_PARTS, MODELS, ROOM, type MatKey, type ModelDef, type PartDef, type Stage } from "./models";
 
 
-type Materials = Record<MatKey, THREE.MeshStandardMaterial> & { walnut: THREE.MeshPhysicalMaterial };
+type Materials = Record<MatKey, THREE.MeshStandardMaterial>;
 
-function createMaterials(): Materials {
-  const maps = createWoodMaps();
+/**
+ * Adaptive quality, three tiers of the same room:
+ *  - full:     any device with a graphics card and a normal amount of power (phones included) - the original picture:
+ *              shadows, clear-coated wood with bump, antialiasing, up to 60 fps.
+ *  - light:    a graphics card, but a weak machine (4 cores or fewer, or 4 GB of memory or less) - no shadow map, plain
+ *              standard material, 30 fps; still antialiased and full-size veneer maps.
+ *  - software: no graphics card at all (the browser draws with the CPU, as in PageSpeed's lab and in some virtual machines).
+ *              Everything of "light", and no prefiltered reflection map: building it takes seconds of blocked page on a CPU.
+ *              The room is lit by the lamps and a brighter sky light instead.
+ */
+interface Quality { tier: "full" | "light" | "software"; aa: boolean; shadows: boolean; physical: boolean; bump: boolean; wood: [number, number]; env: number; extraLights: boolean; fps: number; dpr: number | [number, number]; skyBoost: number }
+
+/** True when WebGL runs on the CPU (SwiftShader, llvmpipe, ...). */
+function softwareRenderer(): boolean {
+  try {
+    const c = document.createElement("canvas");
+    const gl = c.getContext("webgl2") ?? c.getContext("webgl");
+    if (!gl) return false;
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "");
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return /swiftshader|llvmpipe|softpipe|software|microsoft basic render/i.test(name);
+  } catch { return false; }
+}
+
+function pickQuality(): Quality {
+  if (typeof window === "undefined") return { tier: "full", aa: true, shadows: true, physical: true, bump: true, wood: [1024, 512], env: 256, extraLights: true, fps: 60, dpr: [1, 1.5], skyBoost: 1 };
+  const weak = (navigator.hardwareConcurrency || 8) <= 4
+    || ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
+  const soft = softwareRenderer();
+  const forced = new URLSearchParams(window.location.search).get("quality"); // ?quality=full|light|software, for testing
+  const tier = forced === "full" || forced === "light" || forced === "software" ? forced : soft ? "software" : weak ? "light" : "full";
+  if (tier === "full") return { tier, aa: true, shadows: true, physical: true, bump: true, wood: [1024, 512], env: 256, extraLights: true, fps: 60, dpr: [1, 1.5], skyBoost: 1 };
+  if (tier === "light") return { tier, aa: true, shadows: false, physical: false, bump: false, wood: [1024, 512], env: 256, extraLights: false, fps: 30, dpr: [1, 1.5], skyBoost: 1 };
+  return { tier, aa: false, shadows: false, physical: false, bump: false, wood: [512, 256], env: 0, extraLights: false, fps: 24, dpr: 1, skyBoost: 2.4 };
+}
+const Q = pickQuality();
+
+async function createMaterials(): Promise<Materials> {
+  const maps = await createWoodMapsAsync(Q.wood[0], Q.wood[1], Q.bump);
+  const grain = { map: maps.map, roughnessMap: maps.roughnessMap, roughness: 0.78, ...(maps.bumpMap ? { bumpMap: maps.bumpMap, bumpScale: 0.9 } : {}) };
   return {
-    walnut: new THREE.MeshPhysicalMaterial({
-      map: maps.map, roughnessMap: maps.roughnessMap, roughness: 0.78, bumpMap: maps.bumpMap, bumpScale: 0.9,
-      clearcoat: 0.32, clearcoatRoughness: 0.42,
-    }),
+    walnut: Q.physical
+      ? new THREE.MeshPhysicalMaterial({ ...grain, clearcoat: 0.32, clearcoatRoughness: 0.42 })
+      : new THREE.MeshStandardMaterial(grain),
     oak: new THREE.MeshStandardMaterial({ color: "#c6a779", roughness: 0.72 }),
-    brass: new THREE.MeshStandardMaterial({ color: "#c89b56", metalness: 1, roughness: 0.23 }),
+    // polished brass reflects the room; with no reflection map (software tier) a lower metalness keeps its warm colour
+    brass: new THREE.MeshStandardMaterial({ color: "#c89b56", metalness: Q.env > 0 ? 1 : 0.6, roughness: Q.env > 0 ? 0.23 : 0.4 }),
     fabric: new THREE.MeshStandardMaterial({ color: "#c9b99f", roughness: 0.96 }),
     rug: new THREE.MeshStandardMaterial({ color: "#9a5b40", roughness: 1 }),
     // the lampshade glows more as the room lights up (see useFrame)
@@ -168,19 +207,69 @@ const ROOM_CX = (ROOM.left + ROOM.right) / 2, ROOM_CZ = (ROOM.back + ROOM.front)
 const WIN = { x: -0.55, y: 1.65, w: 1.0, h: 1.2 };
 const projected = new THREE.Vector3();
 
-function Showroom({ stage, night, onReady, labels, rtl }: { stage: Stage; night: string; onReady?: () => void; labels: Labels; rtl: boolean }) {
-  const { scene, camera, size } = useThree();
-  const built = useMemo(() => {
-    const materials = createMaterials();
-    const root = new THREE.Group();
-    const objects = ALL_PARTS.map(({ def }, i) => { const o = buildPart(def, materials, i * 7.31 + 1.7); root.add(o); return o; });
-    const lines = MODELS.map((m) => ({
+/**
+ * Paces the drawing: at most `fps` frames a second, none while the room is off screen or the tab is hidden.
+ * Shaders are compiled in parallel before the first frame, so the page stays responsive while the room starts.
+ */
+function FrameDriver({ fps, active }: { fps: number; active: boolean }) {
+  const { gl, scene, camera, invalidate } = useThree();
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const go = () => { if (alive) setStarted(true); };
+    if (typeof gl.compileAsync === "function") gl.compileAsync(scene, camera).then(go, go); else go();
+    return () => { alive = false; };
+  }, [gl, scene, camera]);
+  useEffect(() => {
+    if (!active || !started) return;
+    const gap = 1000 / fps - 2;
+    let last = 0, id = 0;
+    const tick = (now: number) => {
+      id = requestAnimationFrame(tick);
+      if (document.hidden || now - last < gap) return;
+      last = now; invalidate();
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, [fps, active, started, invalidate]);
+  return null;
+}
+
+/** Builds the room's geometry and materials in short slices (about 6 ms each) instead of one long task. */
+async function buildScene() {
+  const materials = await createMaterials();
+  const root = new THREE.Group();
+  const objects: THREE.Object3D[] = [];
+  let t = performance.now();
+  const slice = async () => { if (performance.now() - t > 6) { await yieldNow(); t = performance.now(); } };
+  for (let i = 0; i < ALL_PARTS.length; i++) { const o = buildPart(ALL_PARTS[i].def, materials, i * 7.31 + 1.7); root.add(o); objects.push(o); await slice(); }
+  const lines = [];
+  for (const m of MODELS) {
+    lines.push({
       ghost: new THREE.LineSegments(buildGhost(m), new THREE.LineBasicMaterial({ color: "#e3d3b4", transparent: true, opacity: 0, depthWrite: false })),
       dims: new THREE.LineSegments(buildDims(m), new THREE.LineBasicMaterial({ color: "#e3d3b4", transparent: true, opacity: 0, depthWrite: false })),
-    }));
-    for (const l of lines) root.add(l.ghost, l.dims);
-    return { materials, root, objects, lines, pool: poolTexture() };
+    });
+    await slice();
+  }
+  for (const l of lines) root.add(l.ghost, l.dims);
+  return { materials, root, objects, lines, pool: poolTexture() };
+}
+type Built = Awaited<ReturnType<typeof buildScene>>;
+interface ShowroomProps { stage: Stage; night: string; onReady?: () => void; onBuilt?: () => void; labels: Labels; rtl: boolean }
+
+function Showroom(props: ShowroomProps) {
+  const [built, setBuilt] = useState<Built | null>(null);
+  useEffect(() => {
+    let alive = true;
+    buildScene().then((b) => { if (alive) setBuilt(b); });
+    return () => { alive = false; };
   }, []);
+  return built ? <ShowroomScene {...props} built={built} /> : null;
+}
+
+function ShowroomScene({ stage, night, onReady, onBuilt, labels, rtl, built }: ShowroomProps & { built: Built }) {
+  const { scene, camera, size } = useThree();
+  useEffect(() => { onBuilt?.(); }, [onBuilt]);
   const labelModel = useRef(-1);
   const viewOffset = useRef("");
 
@@ -267,7 +356,7 @@ function Showroom({ stage, night, onReady, labels, rtl }: { stage: Stage; night:
     if (spot.current) spot.current.intensity = 260 - 60 * L;
     if (sun.current) sun.current.intensity = 2.3 * L;
     if (rim.current) rim.current.intensity = 1.5 - 0.6 * L;
-    if (hemi.current) hemi.current.intensity = 0.3 + 0.4 * L;
+    if (hemi.current) hemi.current.intensity = (0.3 + 0.4 * L) * Q.skyBoost;
     if (sweep.current) { sweep.current.position.x = ROOM_CX + fx.sweep * 3.2; sweep.current.intensity = Math.max(0, 1 - fx.sweep * fx.sweep) * 10 * L; }
     if (poolMat.current) poolMat.current.opacity = 0.085 + 0.16 * L;
 
@@ -344,19 +433,19 @@ function Showroom({ stage, night, onReady, labels, rtl }: { stage: Stage; night:
       <hemisphereLight ref={hemi} args={["#fff4e2", "#3a2c20", 0.1]} />
       <spotLight
         ref={spot} position={[0.6, 6.6, 3.4]} angle={0.85} penumbra={0.95} decay={2} intensity={260} color="#ffe2bd"
-        castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={6}
+        castShadow={Q.shadows} shadow-mapSize={[1024, 1024]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={6}
       />
       <directionalLight ref={sun} position={[3.5, 4.5, 4]} intensity={0} color="#fff1dd" />
       <directionalLight ref={rim} position={[-2.5, 3, -5]} intensity={1.5} color="#b9cdf5" />
-      <pointLight ref={sweep} position={[0, 1.1, 1.9]} intensity={0} distance={7} decay={2} color="#fff6e8" />
+      {Q.extraLights && <pointLight ref={sweep} position={[0, 1.1, 1.9]} intensity={0} distance={7} decay={2} color="#fff6e8" />}
 
-      <Environment resolution={256} frames={1}>
+      {Q.env > 0 && <Environment resolution={Q.env} frames={1}>
         <Lightformer form="rect" intensity={3.2} color="#fff1dc" position={[0, 5, 1.5]} rotation-x={Math.PI / 2} scale={[9, 4, 1]} />
         <Lightformer form="rect" intensity={1.7} color="#ffd7ac" position={[-6, 2, 1]} rotation-y={Math.PI / 2} scale={[5, 3, 1]} />
         <Lightformer form="rect" intensity={1.1} color="#cfdcf7" position={[6, 2.5, -1]} rotation-y={-Math.PI / 2} scale={[5, 3, 1]} />
         <Lightformer form="rect" intensity={2.2} color="#ffffff" position={[0, 1.4, 7]} rotation-y={Math.PI} scale={[11, 0.7, 1]} />
         <Lightformer form="rect" intensity={0.8} color="#ffe9cf" position={[0, 2.5, -7]} scale={[10, 3, 1]} />
-      </Environment>
+      </Environment>}
     </>
   );
 }
@@ -369,6 +458,8 @@ export default function AssemblyScene({ stage, night, unit, rtl = false, onReady
   // page scrolls smoothly (an always-running canvas costs every frame, also on phones).
   const box = useRef<HTMLDivElement>(null);
   const [onScreen, setOnScreen] = useState(true);
+  const [built, setBuilt] = useState(false);
+  const onBuilt = useCallback(() => setBuilt(true), []);
   useEffect(() => {
     const el = box.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
@@ -379,15 +470,16 @@ export default function AssemblyScene({ stage, night, unit, rtl = false, onReady
   return (
     <div ref={box} style={{ position: "absolute", inset: 0 }}>
     <Canvas
-      frameloop={onScreen ? "always" : "never"}
-      shadows="percentage"
-      dpr={[1, 1.5]}
-      gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
+      frameloop="demand"
+      shadows={Q.shadows ? "percentage" : false}
+      dpr={Q.dpr}
+      gl={{ antialias: Q.aa, alpha: true, powerPreference: "high-performance" }}
       camera={{ fov: 30, near: 0.1, far: 80, position: [-6, 4, 10] }}
       style={{ pointerEvents: "none" }}
       fallback={<div className="px-nogl" />}
     >
-      <Showroom stage={stage} night={night} onReady={onReady} labels={labels} rtl={rtl} />
+      <Showroom stage={stage} night={night} onReady={onReady} onBuilt={onBuilt} labels={labels} rtl={rtl} />
+      {built && <FrameDriver fps={Q.fps} active={onScreen} />}
     </Canvas>
     <span ref={w} className="px-dim" />
     <span ref={h} className="px-dim" />

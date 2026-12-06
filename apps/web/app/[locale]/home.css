@@ -54,7 +54,8 @@ html.lenis { scroll-behavior: auto !important; }
   background: color-mix(in srgb-linear, var(--cream) calc(var(--dawn) * 100%), var(--night));
   color: color-mix(in srgb, var(--ink) calc(var(--dawn) * 100%), #efe9df);
 }
-.px-canvas { position: absolute; inset: 0; }
+.px-canvas { position: absolute; inset: 0; opacity: 0; transition: opacity 1.2s ease; }
+.px-canvas.is-on, .px-canvas.px-hero-photo { opacity: 1; }
 .px-canvas canvas { display: block; }
 /* "Photo" choice in Site settings: the workshop's best work fills the first screen, darkened so the heading stays readable. */
 .px-trap { position: absolute; left: -10000px; width: 1px; height: 1px; opacity: 0; }

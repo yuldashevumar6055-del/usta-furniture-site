@@ -13,7 +13,10 @@ import { apiBase, getSiteData, heroPhotoOf, type SitePhoto, type SiteProject } f
 import { PROFILE_LOCALES, siteBase } from "@/lib/site-path";
 
 const ratioOf = (photo: SitePhoto) => (photo.width && photo.height ? `${photo.width} / ${photo.height}` : "4 / 3");
-const toPhoto = (photo: SitePhoto, locale: Locale): HomePhoto => ({ src: photo.src, srcSet: photo.srcSet, alt: photo.alt[locale], ratio: ratioOf(photo) });
+// Built-in photos are 2000 px originals; the home page asks the image optimizer (as the project pages do) for the size it needs.
+const WIDTHS = [384, 640, 750, 1080, 1920];
+const srcSetOf = (photo: SitePhoto) => photo.srcSet ?? (photo.src.startsWith("/") ? WIDTHS.map((w) => `/_next/image?url=${encodeURIComponent(photo.src)}&w=${w}&q=72 ${w}w`).join(", ") : undefined);
+const toPhoto = (photo: SitePhoto, locale: Locale): HomePhoto => ({ src: photo.src, srcSet: srcSetOf(photo), alt: photo.alt[locale], ratio: ratioOf(photo) });
 const coverOf = (project: SiteProject) => project.photos[0];
 
 export async function HomeView({ locale, handle }: { locale: Locale; handle?: string }) {

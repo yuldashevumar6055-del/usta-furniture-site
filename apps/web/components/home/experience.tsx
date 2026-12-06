@@ -60,6 +60,8 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
   const root = useRef<HTMLDivElement>(null);
   const stage = useMemo(createStage, []);
   const [ready, setReady] = useState(false);
+  const [mountScene, setMountScene] = useState(false);
+  const [sceneOn, setSceneOn] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
@@ -70,12 +72,17 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
   const letters = [...logo].map((ch) => (ch === " " ? "\u00a0" : ch));
   const wordmarkStyle = letters.length > 4 ? { ["--fit" as string]: 4 / letters.length } : undefined;
 
-  // If WebGL never starts, do not leave the visitor behind the loader.
+  // The heading and buttons must not wait for WebGL: start the 3D room only after the first paint, when the browser is
+  // idle, and lift the loader after at most 1.4 s even if the room is still being built (it fades in when ready).
   // With a photo at the top there is no 3D scene to wait for.
   useEffect(() => {
     if (photoHero) { setReady(true); return; }
-    const id = window.setTimeout(() => setReady(true), 7000);
-    return () => window.clearTimeout(id);
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    const start = () => setMountScene(true);
+    const useIdle = typeof w.requestIdleCallback === "function";
+    const idle = useIdle ? w.requestIdleCallback!(start, { timeout: 1200 }) : window.setTimeout(start, 400);
+    const id = window.setTimeout(() => setReady(true), 1400);
+    return () => { window.clearTimeout(id); if (useIdle) w.cancelIdleCallback?.(idle); else window.clearTimeout(idle); };
   }, [photoHero]);
 
   // The furniture show plays by itself as soon as the scene is ready: the visitor does not have to scroll to make it move.
@@ -260,7 +267,9 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
           <div className="px-stage">
             {photoHero
               ? <div className="px-canvas px-hero-photo">{data.heroPhoto && <Photo photo={data.heroPhoto} sizes="100vw" eager />}</div>
-              : <div className="px-canvas"><AssemblyScene night={data.night} stage={stage} unit={t.mm} rtl={dirOf(locale) === "rtl"} onReady={() => setReady(true)} /></div>}
+              : <div className={`px-canvas${sceneOn ? " is-on" : ""}`}>
+                  {mountScene && <AssemblyScene night={data.night} stage={stage} unit={t.mm} rtl={dirOf(locale) === "rtl"} onReady={() => { setReady(true); setSceneOn(true); }} />}
+                </div>}
             <div className="px-vignette" aria-hidden="true" />
 
             <div className="px-intro">
@@ -298,7 +307,7 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
             <p className="px-label px-mono"><span>01</span>{t.aboutLabel}</p>
             <p className="px-statement">{c.introText.split(" ").map((w, i) => <span className="w" key={i}>{w} </span>)}</p>
             <div className="px-about-grid">
-              {data.aboutPhoto && <figure className="px-about-photo px-parallax"><Photo photo={data.aboutPhoto} sizes="(max-width: 860px) 100vw, 60vw" /></figure>}
+              {data.aboutPhoto && <figure className="px-about-photo px-parallax"><Photo photo={data.aboutPhoto} sizes="(max-width: 860px) calc(100vw - 36px), 60vw" /></figure>}
               <div className="px-about-side">
                 <p className="px-rise">{t.aboutSide}</p>
                 <dl className="px-stats">
@@ -322,7 +331,7 @@ export function Experience({ locale, data }: { locale: Locale; data: HomeData })
                 {data.works.map((w, i) => (
                   <article className="px-work" key={w.href}>
                     <Link href={w.href}>
-                      <div className="px-work-frame" style={{ ["--ar" as string]: w.ratio }}><Photo photo={w} sizes="(max-width: 860px) 100vw, 60vw" /></div>
+                      <div className="px-work-frame" style={{ ["--ar" as string]: w.ratio }}><Photo photo={w} sizes="(max-width: 860px) calc(100vw - 36px), 60vw" /></div>
                       <div className="px-work-cap">
                         <span className="px-mono">{pad(i + 1)}</span>
                         <h3>{w.title}</h3>
