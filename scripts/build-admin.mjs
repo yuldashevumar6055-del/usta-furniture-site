@@ -2,7 +2,7 @@
 // Page and API then share one address (…workers.dev), so the Cloudflare Access login cookie is first-party and
 // also works in Safari on iPhone. Output: .cloudflare/admin-assets/admin/{index.html, admin.js, admin.css}
 import { build } from "esbuild";
-import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkBrand, readBrand } from "../apps/web/scripts/brand.mjs";
@@ -19,6 +19,17 @@ if (problems.length) { console.error(`apps/web/brand/brand.json:\n${problems.joi
 const lib = await build({ entryPoints: [join(web, "lib/brand.ts")], bundle: true, write: false, format: "esm" });
 const { brandCss } = await import(`data:text/javascript;base64,${Buffer.from(lib.outputFiles[0].contents).toString("base64")}`);
 const html = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+/** The public website's address: NEXT_PUBLIC_SITE_URL if set, otherwise the first site allowed to call the public
+ * Worker (ALLOWED_ORIGINS in .cloudflare/wrangler.public.jsonc), otherwise "" (the panel then uses its own address). */
+function publicSiteUrl() {
+  const explicit = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (explicit) return explicit.replace(/\/+$/, "");
+  const config = join(root, ".cloudflare/wrangler.public.jsonc");
+  if (!existsSync(config)) return "";
+  const origins = readFileSync(config, "utf8").match(/"ALLOWED_ORIGINS"\s*:\s*"([^"]*)"/)?.[1] ?? "";
+  return origins.split(",").map((o) => o.trim()).find((o) => o.startsWith("https://")) ?? "";
+}
 
 rmSync(outRoot, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
@@ -43,6 +54,10 @@ await build({
   define: {
     "process.env.NODE_ENV": '"production"',
     "process.env.NEXT_PUBLIC_ADMIN_API_URL": '"same-origin"',
+    // The "My site" button: the public website, not the admin's own address.
+    "process.env.NEXT_PUBLIC_SITE_URL": JSON.stringify(publicSiteUrl()),
+    // There is no `process` in the browser: any other process.env.X reads as undefined instead of crashing the panel.
+    "process.env": "{}",
   },
   logLevel: "warning",
   logOverride: { "unsupported-directive": "silent" }, // "use client" means nothing outside Next.js
