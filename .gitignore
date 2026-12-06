@@ -17,3 +17,7 @@ coverage/
 *.tsbuildinfo
 .local/
 .cloudflare/
+# Local only: original photo folders (large, may carry GPS data) and this computer's setup report.
+/проекты/
+/проекты часть 2/
+CLAUDE_ENVIRONMENT_REPORT.md

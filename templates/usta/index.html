@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USTA — шаблон</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;700&family=Golos+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* Palette taken from the workshop's own photos: walnut veneer, brass fittings, plaster walls, graphite lacquer, the blue of the rugs. */
+  :root {
+    --walnut: #5a3a26;
+    --walnut-deep: #3b2618;
+    --brass: #b8955c;
+    --plaster: #e7e5e1;
+    --paper: #f4f3f1;
+    --graphite: #212429;
+    --stone: #8e99a6;
+    --ink-soft: #5b6068;
+    --img: "../../apps/web/public/images/projects/";
+    --display: "Unbounded", system-ui, sans-serif;
+    --body: "Golos Text", system-ui, sans-serif;
+    --gutter: clamp(16px, 4vw, 56px);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  html.lenis, html.lenis body { height: auto; }
+  .lenis.lenis-smooth { scroll-behavior: auto !important; }
+  body { background: var(--paper); color: var(--graphite); font: 400 17px/1.6 var(--body); overflow-x: hidden; }
+  img { display: block; max-width: 100%; }
+  a { color: inherit; text-decoration: none; }
+  :focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
+
+  /* ---------- Progress line + header ---------- */
+  .progress { position: fixed; inset: 0 0 auto 0; height: 2px; background: var(--brass); transform-origin: 0 50%; transform: scaleX(0); z-index: 60; }
+  .site-header {
+    position: fixed; inset: 0 0 auto 0; z-index: 50; display: flex; align-items: center; justify-content: space-between;
+    padding: 18px var(--gutter); color: var(--paper); mix-blend-mode: difference; transition: transform .45s cubic-bezier(.2,.7,.2,1);
+  }
+  .site-header.is-hidden { transform: translateY(-110%); }
+  .logo { font: 700 18px/1 var(--display); letter-spacing: .08em; }
+  .nav { display: flex; gap: 28px; font-size: 15px; }
+  .nav a { opacity: .85; }
+  .nav a:hover { opacity: 1; }
+  .header-cta { font-size: 15px; border-bottom: 1px solid currentColor; padding-bottom: 2px; }
+  @media (max-width: 760px) { .nav { display: none; } }
+
+  /* ---------- 1. Hero: cabinet doors that open as you scroll ---------- */
+  .hero { position: relative; height: 100vh; height: 100svh; overflow: hidden; background: var(--graphite); perspective: 1600px; }
+  .hero-photo { position: absolute; inset: 0; }
+  .hero-photo img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.18); }
+  .hero-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20,22,26,.25) 0%, rgba(20,22,26,.05) 40%, rgba(20,22,26,.75) 100%); }
+  .hero-copy { position: absolute; left: var(--gutter); right: var(--gutter); bottom: clamp(28px, 7vh, 72px); color: var(--paper); max-width: 980px; opacity: 0; transform: translateY(40px); }
+  .hero-copy h1 { font: 500 clamp(32px, 5.6vw, 76px)/1.04 var(--display); letter-spacing: -.02em; }
+  .hero-copy p { margin-top: 18px; max-width: 46ch; font-size: clamp(16px, 1.4vw, 19px); color: #dcdad6; }
+
+  .door { position: absolute; top: 0; bottom: 0; width: 50.2%; z-index: 3; overflow: hidden; backface-visibility: hidden;
+    background:
+      repeating-linear-gradient(92deg, rgba(255,255,255,.035) 0 2px, transparent 2px 9px),
+      repeating-linear-gradient(88deg, rgba(0,0,0,.09) 0 1px, transparent 1px 23px),
+      linear-gradient(180deg, #6a4630, var(--walnut) 45%, var(--walnut-deep));
+  }
+  .door-left { left: 0; transform-origin: 0 50%; }
+  .door-right { right: 0; transform-origin: 100% 50%; }
+  .door::before { /* raised panel moulding */
+    content: ""; position: absolute; inset: clamp(22px, 5vh, 56px) clamp(18px, 3vw, 48px);
+    border: 1px solid rgba(255,255,255,.09); box-shadow: inset 0 0 0 10px rgba(0,0,0,.06), inset 0 0 0 11px rgba(255,255,255,.05);
+  }
+  .door-left::after, .door-right::after { /* brass handle */
+    content: ""; position: absolute; top: 50%; width: 6px; height: clamp(90px, 18vh, 180px); margin-top: calc(clamp(90px, 18vh, 180px) / -2);
+    border-radius: 3px; background: linear-gradient(90deg, #8a6c3c, #e3c88f 45%, #9b7a45);
+    box-shadow: 0 6px 14px rgba(0,0,0,.35);
+  }
+  .door-left::after { right: clamp(14px, 2vw, 28px); }
+  .door-right::after { left: clamp(14px, 2vw, 28px); }
+  .door-word { position: absolute; top: 50%; transform: translateY(-50%); font: 700 clamp(84px, 21vw, 340px)/.8 var(--display); color: var(--paper); letter-spacing: -.03em; white-space: nowrap; }
+  .door-left .door-word { right: clamp(40px, 5vw, 80px); }
+  .door-right .door-word { left: clamp(40px, 5vw, 80px); }
+  .door-note { position: absolute; bottom: clamp(26px, 6vh, 64px); color: #e6d6bf; font-size: 15px; max-width: 26ch; }
+  .door-left .door-note { left: clamp(28px, 4vw, 64px); }
+  .door-right .door-note { right: clamp(28px, 4vw, 64px); text-align: right; display: flex; align-items: center; gap: 10px; }
+  .scroll-cue { width: 1px; height: 38px; background: #e6d6bf; transform-origin: top; animation: cue 1.8s ease-in-out infinite; }
+  @keyframes cue { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); transform-origin: top; } 51% { transform-origin: bottom; } 100% { transform: scaleY(0); transform-origin: bottom; } }
+  @media (max-width: 760px) { .door-note { display: none; } .door-word { font-size: 23vw; } .door-left .door-word { right: 22px; } .door-right .door-word { left: 22px; } }
+
+  /* ---------- 2. Statement: words fill in as you read ---------- */
+  .statement { padding: clamp(96px, 18vh, 200px) var(--gutter); max-width: 1320px; margin: 0 auto; }
+  .statement p { font: 500 clamp(26px, 3.9vw, 56px)/1.18 var(--display); letter-spacing: -.015em; }
+  .statement .w { opacity: .14; transition: none; }
+  .statement-meta { display: flex; flex-wrap: wrap; gap: 14px 48px; margin-top: 56px; color: var(--ink-soft); font-size: 16px; }
+  .statement-meta strong { display: block; font: 500 clamp(30px, 3vw, 44px)/1 var(--display); color: var(--walnut); margin-bottom: 6px; }
+
+  /* ---------- 3. Categories: horizontal track ---------- */
+  .rooms { background: var(--graphite); color: var(--paper); overflow: hidden; }
+  .rooms-inner { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: 72px 0; }
+  .rooms-head { display: flex; justify-content: space-between; align-items: end; gap: 24px; padding: 0 var(--gutter) 40px; }
+  .rooms-head h2 { font: 500 clamp(28px, 3.6vw, 52px)/1.05 var(--display); letter-spacing: -.02em; max-width: 14ch; }
+  .rooms-head p { color: #a9adb3; max-width: 34ch; font-size: 16px; }
+  .rooms-track { display: flex; gap: clamp(14px, 2vw, 28px); padding: 0 var(--gutter); width: max-content; }
+  .room { width: clamp(260px, 30vw, 440px); flex: none; }
+  .room-img { aspect-ratio: 4 / 5; overflow: hidden; border-radius: 2px; background: #2c3036; }
+  .room-img img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.06); transition: transform .9s cubic-bezier(.2,.7,.2,1); }
+  .room:hover .room-img img { transform: scale(1.12); }
+  .room-cap { display: flex; justify-content: space-between; align-items: baseline; margin-top: 16px; }
+  .room-cap h3 { font: 500 21px/1.2 var(--display); }
+  .room-cap span { color: var(--brass); font-size: 15px; }
+  .rooms-bar { margin: 40px var(--gutter) 0; height: 1px; background: #3a3f46; }
+  .rooms-bar i { display: block; height: 100%; background: var(--brass); transform-origin: 0 50%; transform: scaleX(0); }
+  @media (max-width: 760px) {
+    .rooms-head { flex-direction: column; align-items: start; }
+    .rooms-scroller { overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+    .rooms-scroller::-webkit-scrollbar { display: none; }
+    .room { width: 78vw; scroll-snap-align: start; scroll-margin-left: var(--gutter); }
+    .rooms-bar { display: none; }
+  }
+
+  /* ---------- 4. Selected works: unmasking photos ---------- */
+  .works { padding: clamp(96px, 16vh, 180px) var(--gutter); max-width: 1440px; margin: 0 auto; }
+  .works-head { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: clamp(48px, 8vh, 96px); align-items: end; }
+  .works-head h2 { font: 500 clamp(28px, 3.6vw, 52px)/1.05 var(--display); letter-spacing: -.02em; }
+  .works-head p { color: var(--ink-soft); max-width: 40ch; justify-self: end; }
+  .works-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: clamp(16px, 2vw, 32px); row-gap: clamp(56px, 9vh, 120px); }
+  .work:nth-child(1) { grid-column: 1 / 8; }
+  .work:nth-child(2) { grid-column: 9 / 13; margin-top: 22vh; }
+  .work:nth-child(3) { grid-column: 2 / 6; }
+  .work:nth-child(4) { grid-column: 7 / 13; margin-top: 10vh; }
+  .work-frame { overflow: hidden; clip-path: inset(18% 12% 18% 12%); background: var(--plaster); }
+  .work-frame img { width: 100%; aspect-ratio: var(--ar, 4 / 3); object-fit: cover; transform: scale(1.25); }
+  .work-cap { margin-top: 18px; display: flex; gap: 16px; justify-content: space-between; align-items: baseline; }
+  .work-cap h3 { font: 500 clamp(18px, 1.5vw, 22px)/1.25 var(--display); }
+  .work-cap span { color: var(--ink-soft); font-size: 15px; white-space: nowrap; }
+  @media (max-width: 860px) {
+    .works-head { grid-template-columns: 1fr; } .works-head p { justify-self: start; }
+    .works-grid { grid-template-columns: 1fr; row-gap: 56px; }
+    .work:nth-child(n) { grid-column: auto; margin-top: 0; }
+  }
+
+  /* ---------- 5. Process: a real sequence, so it is numbered ---------- */
+  .process { background: var(--plaster); padding: clamp(96px, 16vh, 180px) var(--gutter); }
+  .process-inner { max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: 5fr 7fr; gap: clamp(32px, 6vw, 96px); }
+  .process-side { position: sticky; top: 18vh; align-self: start; }
+  .process-side h2 { font: 500 clamp(28px, 3.6vw, 52px)/1.05 var(--display); letter-spacing: -.02em; }
+  .process-side p { margin-top: 20px; color: var(--ink-soft); max-width: 36ch; }
+  .steps { position: relative; padding-left: 40px; }
+  .steps-line { position: absolute; left: 0; top: 8px; bottom: 8px; width: 1px; background: #c9c6c0; }
+  .steps-line i { position: absolute; inset: 0; background: var(--walnut); transform-origin: top; transform: scaleY(0); }
+  .step { padding: 0 0 clamp(56px, 10vh, 110px); position: relative; }
+  .step:last-child { padding-bottom: 0; }
+  .step::before { content: ""; position: absolute; left: -45px; top: 10px; width: 11px; height: 11px; border-radius: 50%; background: var(--plaster); border: 1px solid #b3afa8; transition: background .4s, border-color .4s; }
+  .step.is-on::before { background: var(--brass); border-color: var(--brass); }
+  .step-n { font: 500 15px/1 var(--display); color: var(--brass); }
+  .step h3 { margin-top: 12px; font: 500 clamp(22px, 2.2vw, 32px)/1.15 var(--display); }
+  .step p { margin-top: 12px; color: var(--ink-soft); max-width: 48ch; }
+  .step-img { margin-top: 24px; overflow: hidden; aspect-ratio: 16 / 9; }
+  .step-img img { width: 100%; height: 120%; object-fit: cover; }
+  @media (max-width: 860px) { .process-inner { grid-template-columns: 1fr; } .process-side { position: static; } }
+
+  /* ---------- 6. Closing: an order request + footer ---------- */
+  .closing { position: relative; background: var(--walnut-deep); color: var(--paper); overflow: hidden; }
+  .closing-bg { position: absolute; inset: -12% 0; opacity: .32; }
+  .closing-bg img { width: 100%; height: 100%; object-fit: cover; }
+  .closing-inner { position: relative; padding: clamp(110px, 20vh, 220px) var(--gutter) 40px; max-width: 1440px; margin: 0 auto; }
+  .closing h2 { font: 500 clamp(32px, 5.4vw, 80px)/1.04 var(--display); letter-spacing: -.02em; max-width: 15ch; }
+  .closing-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 40px; }
+  .btn { display: inline-flex; align-items: center; min-height: 52px; padding: 0 28px; border-radius: 999px; font-weight: 500; font-size: 16px; cursor: pointer; transition: background .25s, color .25s; }
+  .btn-brass { background: var(--brass); color: var(--graphite); }
+  .btn-brass:hover { background: #cfae74; }
+  .btn-line { border: 1px solid rgba(244,243,241,.45); }
+  .btn-line:hover { background: rgba(244,243,241,.1); }
+  .footer-word { margin-top: clamp(90px, 16vh, 180px); display: flex; justify-content: space-between; font: 700 clamp(80px, 24vw, 380px)/.78 var(--display); letter-spacing: -.04em; color: var(--brass); overflow: hidden; }
+  .footer-word span { display: inline-block; transform: translateY(100%); }
+  .footer-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px; margin-top: 28px; padding-top: 20px; border-top: 1px solid rgba(244,243,241,.18); font-size: 15px; color: #cbbfae; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .scroll-cue { animation: none; }
+    .door { display: none; }
+    .hero-copy { opacity: 1; transform: none; }
+    .hero-photo img, .work-frame img, .room-img img { transform: none; }
+    .statement .w { opacity: 1; }
+    .work-frame { clip-path: none; }
+    .footer-word span { transform: none; }
+    .steps-line i { transform: none; }
+  }
+</style>
+</head>
+<body>
+<div class="progress" aria-hidden="true"></div>
+
+<header class="site-header">
+  <a class="logo" href="#">USTA</a>
+  <nav class="nav" aria-label="Разделы">
+    <a href="#rooms">Мебель</a>
+    <a href="#works">Работы</a>
+    <a href="#process">Как мы работаем</a>
+  </nav>
+  <a class="header-cta" href="#contact">Обсудить заказ</a>
+</header>
+
+<main>
+  <section class="hero" aria-label="Мастерская USTA">
+    <div class="hero-photo"><img src="../../apps/web/public/images/projects/38866.webp" alt="Гостиная с ореховыми шкафами, латунными витринами и мягким диваном"></div>
+    <div class="hero-shade"></div>
+    <div class="hero-copy">
+      <h1>Мебель, сделанная под ваш дом, а не под каталог</h1>
+      <p>Кухни, шкафы, гостиные, двери и лестницы. Замеряем, проектируем, делаем в своей мастерской и устанавливаем сами.</p>
+    </div>
+    <div class="door door-left" aria-hidden="true">
+      <span class="door-word">US</span>
+      <p class="door-note">Мебельная мастерская Акмала, Ташкент</p>
+    </div>
+    <div class="door door-right" aria-hidden="true">
+      <span class="door-word">TA</span>
+      <p class="door-note">Листайте, чтобы открыть <span class="scroll-cue"></span></p>
+    </div>
+  </section>
+
+  <section class="statement" aria-label="О мастерской">
+    <p class="split">Каждый заказ начинается с рулетки в вашей квартире. Мы подгоняем фасады под реальные стены, выбираем фурнитуру, которая переживёт годы открываний, и отвечаем за результат до последнего винта.</p>
+    <div class="statement-meta">
+      <div><strong>12 лет</strong>делаем мебель</div>
+      <div><strong>400+</strong>собранных проектов</div>
+      <div><strong>2 года</strong>гарантии на работу</div>
+    </div>
+  </section>
+
+  <section class="rooms" id="rooms" aria-label="Что мы делаем">
+    <div class="rooms-inner">
+      <div class="rooms-head">
+        <h2>Что мы делаем</h2>
+        <p>Шесть направлений. В каждом — только индивидуальные размеры и материалы под ваш интерьер.</p>
+      </div>
+      <div class="rooms-scroller">
+        <div class="rooms-track">
+          <article class="room"><div class="room-img"><img loading="lazy" src="../../apps/web/public/images/projects/38843.webp" alt="Белая классическая кухня"></div><div class="room-cap"><h3>Кухни</h3><span>2 проекта</span></div></article>
+          <article class="room"><div class="room-img"><img loading="lazy" src="../../apps/web/public/images/projects/38844.webp" alt="Встроенный шкаф"></div><div class="room-cap"><h3>Шкафы</h3><span>2 проекта</span></div></article>
+          <article class="room"><div class="room-img"><img loading="lazy" src="../../apps/web/public/images/projects/38869.webp" alt="Спальня"></div><div class="room-cap"><h3>Спальни</h3><span>4 проекта</span></div></article>
+          <article class="room"><div class="room-img"><img loading="lazy" src="../../apps/web/public/images/projects/38864.webp" alt="ТВ-стена с мраморной панелью"></div><div class="room-cap"><h3>Гостиные</h3><span>6 проектов</span></div></article>
+          <article class="room"><div class="room-img"><img loading="lazy" src="../../apps/web/public/images/projects/38853.webp" alt="Межкомнатная дверь"></div><div class="room-cap"><h3>Двери</h3><span>2 проекта</span></div></article>
+          <article class="room"><div class="room-img"><img loading="lazy" src="../../apps/web/public/images/projects/38873.webp" alt="Лестница с чёрно-золотыми перилами"></div><div class="room-cap"><h3>Лестницы</h3><span>4 проекта</span></div></article>
+        </div>
+      </div>
+      <div class="rooms-bar" aria-hidden="true"><i></i></div>
+    </div>
+  </section>
+
+  <section class="works" id="works" aria-label="Избранные работы">
+    <div class="works-head">
+      <h2>Избранные работы</h2>
+      <p>Фотографии с объектов, сделанные после установки. Без рендеров и стоковых интерьеров.</p>
+    </div>
+    <div class="works-grid">
+      <article class="work"><div class="work-frame"><img loading="lazy" src="../../apps/web/public/images/projects/38875.webp" alt="Просторная гостиная со стеклянным шкафом"></div><div class="work-cap"><h3>Просторная гостиная</h3><span>Гостиная</span></div></article>
+      <article class="work"><div class="work-frame" style="--ar: 3 / 4"><img loading="lazy" style="--ar: 3 / 4" src="../../apps/web/public/images/projects/38842.webp" alt="Лестница"></div><div class="work-cap"><h3>Лестница с деревянными ступенями</h3><span>Лестница</span></div></article>
+      <article class="work"><div class="work-frame" style="--ar: 3 / 4"><img loading="lazy" style="--ar: 3 / 4" src="../../apps/web/public/images/projects/38841.webp" alt="Деталь фасада"></div><div class="work-cap"><h3>Фасады с молдингами</h3><span>Шкаф</span></div></article>
+      <article class="work"><div class="work-frame"><img loading="lazy" src="../../apps/web/public/images/projects/38840.webp" alt="Комод со стеклянной витриной"></div><div class="work-cap"><h3>Комод с витриной</h3><span>Гостиная</span></div></article>
+    </div>
+  </section>
+
+  <section class="process" id="process" aria-label="Как мы работаем">
+    <div class="process-inner">
+      <div class="process-side">
+        <h2>Как мы работаем</h2>
+        <p>От первого звонка до установки — обычно от трёх до шести недель. Сроки фиксируем в договоре.</p>
+      </div>
+      <div class="steps">
+        <div class="steps-line" aria-hidden="true"><i></i></div>
+        <div class="step"><span class="step-n">1</span><h3>Замер на месте</h3><p>Приезжаем, измеряем стены, проёмы и коммуникации. Обсуждаем, как вы пользуетесь комнатой.</p></div>
+        <div class="step"><span class="step-n">2</span><h3>Проект и смета</h3><p>Рисуем мебель в размерах, подбираем материалы и фурнитуру. Цена известна до начала работ.</p><div class="step-img"><img loading="lazy" src="../../apps/web/public/images/projects/38870.webp" alt="ТВ-зона с подвесной тумбой"></div></div>
+        <div class="step"><span class="step-n">3</span><h3>Изготовление</h3><p>Режем, кромим, красим и собираем в своей мастерской. Можно приехать и посмотреть.</p></div>
+        <div class="step"><span class="step-n">4</span><h3>Доставка и установка</h3><p>Привозим, собираем, выставляем фасады по уровню и убираем за собой.</p><div class="step-img"><img loading="lazy" src="../../apps/web/public/images/projects/38889.webp" alt="Кухня после установки"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="closing" id="contact" aria-label="Заказ">
+    <div class="closing-bg" aria-hidden="true"><img loading="lazy" src="../../apps/web/public/images/projects/38883.webp" alt=""></div>
+    <div class="closing-inner">
+      <h2>Расскажите, что хотите сделать — посчитаем бесплатно</h2>
+      <div class="closing-actions">
+        <a class="btn btn-brass" href="#">Написать в Telegram</a>
+        <a class="btn btn-line" href="#">Позвонить</a>
+      </div>
+      <div class="footer-word" aria-hidden="true"><span>U</span><span>S</span><span>T</span><span>A</span></div>
+      <div class="footer-meta">
+        <span>Ташкент, мастерская на Сергели</span>
+        <span>+998 00 000 00 00</span>
+        <span>© 2026 USTA</span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js"></script>
+<script>
+(() => {
+  // Template only: links do nothing.
+  document.querySelectorAll('a[href="#"]').forEach(a => a.addEventListener('click', e => e.preventDefault()));
+
+  // Split the statement into words for the read-along fill.
+  document.querySelectorAll('.split').forEach(el => {
+    el.innerHTML = el.textContent.trim().split(/\s+/).map(w => `<span class="w">${w}</span>`).join(' ');
+  });
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce || !window.gsap) return;
+  gsap.registerPlugin(ScrollTrigger);
+
+  // Smooth scrolling, driven by GSAP's ticker so pins stay in sync.
+  if (window.Lenis) {
+    const lenis = window.lenis = new Lenis({ lerp: 0.09 });
+    lenis.on('scroll', ScrollTrigger.update);
+    gsap.ticker.add(t => lenis.raf(t * 1000));
+    gsap.ticker.lagSmoothing(0);
+    document.querySelectorAll('a[href^="#"]:not([href="#"])').forEach(a => a.addEventListener('click', e => {
+      e.preventDefault(); lenis.scrollTo(a.getAttribute('href'), { offset: 0, duration: 1.4 });
+    }));
+  }
+
+  // Page progress line + header that hides while scrolling down.
+  gsap.to('.progress', { scaleX: 1, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: 0.3 } });
+  const header = document.querySelector('.site-header');
+  ScrollTrigger.create({ start: 120, end: 'max', onUpdate: s => header.classList.toggle('is-hidden', s.direction === 1) });
+
+  // 1. Hero: the two doors swing open, the room behind settles into focus.
+  gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: '+=150%', scrub: 1, pin: true } })
+    .to('.door-left',  { rotateY: -96, ease: 'power2.in', duration: 1 }, 0)
+    .to('.door-right', { rotateY: 96,  ease: 'power2.in', duration: 1 }, 0)
+    .fromTo('.door', { filter: 'brightness(1)' }, { filter: 'brightness(.55)', duration: 1 }, 0)
+    .to('.hero-photo img', { scale: 1, ease: 'power1.out', duration: 1.3 }, 0)
+    .to('.hero-copy', { opacity: 1, y: 0, ease: 'power2.out', duration: .5 }, .85);
+
+  // 2. Statement: words light up one by one as the paragraph passes.
+  gsap.to('.statement .w', { opacity: 1, stagger: 0.1, ease: 'none',
+    scrollTrigger: { trigger: '.statement p', start: 'top 80%', end: 'bottom 45%', scrub: 0.6 } });
+
+  const mm = gsap.matchMedia();
+
+  // 3. Categories: vertical scroll moves the track sideways (desktop only; phones swipe natively).
+  mm.add('(min-width: 761px)', () => {
+    const track = document.querySelector('.rooms-track');
+    const distance = () => track.scrollWidth - innerWidth;
+    gsap.timeline({ scrollTrigger: { trigger: '.rooms', start: 'top top', end: () => '+=' + distance(), scrub: 0.8, pin: true, invalidateOnRefresh: true } })
+      .to(track, { x: () => -distance(), ease: 'none' }, 0)
+      .to('.rooms-bar i', { scaleX: 1, ease: 'none' }, 0);
+  });
+
+  // 4. Works: frames open from the centre while the photo inside drifts slower than the page.
+  gsap.utils.toArray('.work').forEach(work => {
+    const frame = work.querySelector('.work-frame'), img = work.querySelector('img');
+    gsap.to(frame, { clipPath: 'inset(0% 0% 0% 0%)', ease: 'power2.out', scrollTrigger: { trigger: work, start: 'top 90%', end: 'top 35%', scrub: 0.8 } });
+    gsap.fromTo(img, { scale: 1.25, yPercent: -6 }, { scale: 1.05, yPercent: 6, ease: 'none', scrollTrigger: { trigger: work, start: 'top bottom', end: 'bottom top', scrub: true } });
+  });
+
+  // 5. Process: the walnut line grows with the reader; each step's dot turns brass when reached.
+  gsap.to('.steps-line i', { scaleY: 1, ease: 'none', scrollTrigger: { trigger: '.steps', start: 'top 60%', end: 'bottom 60%', scrub: 0.5 } });
+  gsap.utils.toArray('.step').forEach(step => ScrollTrigger.create({ trigger: step, start: 'top 60%', toggleClass: 'is-on' }));
+  gsap.utils.toArray('.step-img img').forEach(img => gsap.fromTo(img, { yPercent: -10 }, { yPercent: 0, ease: 'none', scrollTrigger: { trigger: img.parentElement, start: 'top bottom', end: 'bottom top', scrub: true } }));
+
+  // 6. Closing: background drifts, the big wordmark rises letter by letter.
+  gsap.fromTo('.closing-bg', { yPercent: -8 }, { yPercent: 8, ease: 'none', scrollTrigger: { trigger: '.closing', start: 'top bottom', end: 'bottom top', scrub: true } });
+  gsap.to('.footer-word span', { y: 0, stagger: 0.08, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: '.footer-word', start: 'top 92%' } });
+
+  addEventListener('load', () => ScrollTrigger.refresh());
+})();
+</script>
+</body>
+</html>
