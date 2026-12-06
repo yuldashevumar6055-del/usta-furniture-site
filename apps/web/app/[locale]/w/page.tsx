@@ -43,7 +43,7 @@ export default async function WorkshopsPage({ params }: { params: Promise<{ loca
         <div className="header-inner">
           <Link href={`/${locale}/w`} className="wordmark">{platformName(locale)}</Link>
           <LanguageSwitcher locale={locale} />
-          <Link className="header-cta" href="/admin?join">{t.join}</Link>
+          <Link className="header-cta" href="/join">{t.join}</Link>
         </div>
       </header>
       <main className="catalog-page page-width">
@@ -57,7 +57,7 @@ export default async function WorkshopsPage({ params }: { params: Promise<{ loca
       <footer className="site-footer">
         <div className="footer-bottom">
           <span>© {new Date().getFullYear()} {platformName(locale)}</span>
-          <Link href="/admin?join">{t.join}</Link>
+          <Link href="/join">{t.join}</Link>
         </div>
       </footer>
     </>

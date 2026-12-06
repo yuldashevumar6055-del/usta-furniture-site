@@ -19,6 +19,22 @@ type Auth = "checking" | "in" | "out" | "down" | "unconfigured";
 
 const LANG_KEY = "usta_admin_lang";
 
+/** Owners' entrance (the site's /join, or /admin?join): only workshop owners log in or open a page here. The main
+ * site's shared password and the developer login are not offered, and a device logged in as the main site is not
+ * shown its panel. Remembered for this browser tab, so moving between screens keeps it. */
+const OWNERS_KEY = "usta_admin_owners";
+function ownersEntrance(): boolean {
+  const join = new URLSearchParams(window.location.search).has("join");
+  try {
+    if (join) sessionStorage.setItem(OWNERS_KEY, "1");
+    return sessionStorage.getItem(OWNERS_KEY) === "1";
+  } catch { return join; }
+}
+const OWNERS_TEXTS: Record<AdminLang, { title: string; note: string }> = {
+  uz: { title: "Mebel ustaxonalari", note: "Bu sahifa ustaxona egalari uchun: o‘z sahifangizga kiring yoki yangi sahifa oching." },
+  ru: { title: "Мебельные мастерские", note: "Эта страница для владельцев мастерских: войдите в свою страницу или откройте новую." },
+};
+
 function viewFromUrl(): View {
   const q = new URLSearchParams(window.location.search);
   if (q.get("new")) return { name: "edit", id: null };
@@ -44,6 +60,7 @@ export function AdminApp() {
   /** New messages from the contact form, and whether the page still shows the standard texts. */
   const [unseen, setUnseen] = useState(0);
   const [noTexts, setNoTexts] = useState(false);
+  const [owners, setOwners] = useState(false);
   const t = adminTexts[lang], p = platformTexts[lang];
   // "Site settings" has typed but not saved changes: ask before anything that would throw them away.
   const unsaved = useRef(false);
@@ -56,6 +73,7 @@ export function AdminApp() {
   useEffect(() => {
     try { const saved = localStorage.getItem(LANG_KEY); if (saved === "uz" || saved === "ru") setLang(saved); } catch { /* default uz */ }
     captureDevToken();
+    setOwners(ownersEntrance());
     setView(viewFromUrl());
     const onPop = () => {
       if (mayLeaveRef.current()) setView(viewFromUrl());
@@ -91,7 +109,12 @@ export function AdminApp() {
     }
   }, [lang]);
   // The browser tab shows this panel's own name, not the main site's.
-  useEffect(() => { document.title = `${logo} — ${lang === "ru" ? "управление" : "boshqaruv"}`; }, [logo, lang]);
+  // On the owners' entrance, until a workshop owner is in, the tab shows the platform's name instead of the main site's.
+  const ownerIn = me !== null && !me.main && me.role === "workshop";
+  useEffect(() => {
+    const name = owners && !(auth === "in" && ownerIn) ? OWNERS_TEXTS[lang].title : logo;
+    document.title = `${name} — ${lang === "ru" ? "управление" : "boshqaruv"}`;
+  }, [logo, lang, owners, auth, ownerIn]);
   const markSeen = useCallback(() => setUnseen(0), []);
   const checkAuthRef = useRef(checkAuth);
   checkAuthRef.current = checkAuth;
@@ -118,6 +141,9 @@ export function AdminApp() {
     setActingAs(null);
     void api(lang, "POST", "/api/admin/logout").finally(() => { setMe(null); setAuth("out"); });
   };
+  // Owners' entrance: someone logged in as the main site (or the developer) sees the owners' form, not that panel.
+  const foreign = owners && auth === "in" && me !== null && (me.main || me.role === "platform");
+  const shown: Auth = foreign ? "out" : auth;
   const switchLang = () => {
     const next = lang === "uz" ? "ru" : "uz";
     setLang(next);
@@ -127,32 +153,38 @@ export function AdminApp() {
   return (
     <div className="adm" lang={lang}>
       <header className="adm-top">
-        <button type="button" className="adm-brand" onClick={() => go({ name: "list" })}>{logo}</button>
+        <button type="button" className="adm-brand" onClick={() => go({ name: "list" })}>{owners && shown !== "in" ? OWNERS_TEXTS[lang].title : logo}</button>
         <div className="adm-top-actions">
-          {auth === "in" && (loginMode === "password" || owner) && (
+          {shown === "in" && (loginMode === "password" || owner) && (
             <button type="button" className="adm-lang" onClick={logout}>{t.logout}</button>
           )}
           <button type="button" className="adm-lang" onClick={switchLang}>{t.langSwitch}</button>
         </div>
       </header>
       <main className="adm-main">
-        {auth === "checking" && <p className="adm-muted">{t.loading}</p>}
-        {auth === "unconfigured" && <p className="adm-note">{t.notConfigured}</p>}
-        {auth === "down" && (
+        {shown === "checking" && <p className="adm-muted">{t.loading}</p>}
+        {shown === "unconfigured" && <p className="adm-note">{t.notConfigured}</p>}
+        {shown === "down" && (
           <div className="adm-note"><p>{t.serverDown}</p><button type="button" className="adm-btn" onClick={() => void checkAuth()}>{t.retry}</button></div>
         )}
-        {auth === "out" && (accounts
+        {shown === "out" && owners && (
+          <>
+            <p className="adm-note">{OWNERS_TEXTS[lang].note}</p>
+            <AccountLogin lang={lang} shared={false} register onDone={() => void checkAuth()} />
+          </>
+        )}
+        {shown === "out" && !owners && (accounts
           ? <AccountLogin lang={lang} shared={loginMode === "password"} register={new URLSearchParams(window.location.search).has("join")}
               onDone={() => void checkAuth()} developer={loginMode === "password" ? undefined : <Login lang={lang} />} />
           : loginMode === "password" ? <PasswordLogin lang={lang} onDone={() => void checkAuth()} /> : <Login lang={lang} />)}
-        {auth === "in" && acting && me && (
+        {shown === "in" && acting && me && (
           <div className="adm-note adm-acting" role="status"><p>{p.actingAs(me.workshop.name)}</p><button type="button" className="adm-btn" onClick={() => actAs(null)}>{p.stopActing}</button></div>
         )}
-        {auth === "in" && me && !me.main && !me.approved && view.name === "list" && <p className="adm-note" role="status">{p.pendingNote}</p>}
-        {auth === "in" && noTexts && view.name === "list" && (
+        {shown === "in" && me && !me.main && !me.approved && view.name === "list" && <p className="adm-note" role="status">{p.pendingNote}</p>}
+        {shown === "in" && noTexts && view.name === "list" && (
           <div className="adm-note"><p>{p.textsReminder}</p><button type="button" className="adm-btn" onClick={() => go({ name: "settings" })}>{p.textsButton}</button></div>
         )}
-        {auth === "in" && view.name === "list" && (
+        {shown === "in" && view.name === "list" && (
           <ProjectListView lang={lang} onOpen={(id) => go({ name: "edit", id })} onNew={() => go({ name: "edit", id: null })} onTrash={() => go({ name: "trash" })} onSettings={() => go({ name: "settings" })}>
             <div className="adm-row adm-more">
               <button type="button" className={`adm-btn${unseen ? " adm-btn-primary" : ""}`} onClick={() => go({ name: "inquiries" })}>{p.inquiries(unseen)}</button>
@@ -163,19 +195,19 @@ export function AdminApp() {
             </div>
           </ProjectListView>
         )}
-        {auth === "in" && view.name === "settings" && me && (
+        {shown === "in" && view.name === "settings" && me && (
           <SiteSettingsView lang={lang} main={me.main} name={me.workshop.name} onBack={() => go({ name: "list" })} onUnsaved={onUnsaved}
             onSaved={(s) => { setLogo(s.logo ?? (me.main ? brand.logo : me.workshop.name)); setNoTexts(!me.main && !s.texts); }} />
         )}
-        {auth === "in" && view.name === "categories" && <CategoriesView lang={lang} onBack={() => go({ name: "list" })} onChanged={setCategories} />}
-        {auth === "in" && view.name === "password" && (
+        {shown === "in" && view.name === "categories" && <CategoriesView lang={lang} onBack={() => go({ name: "list" })} onChanged={setCategories} />}
+        {shown === "in" && view.name === "password" && (
           <PasswordView lang={lang} onBack={() => go({ name: "list" })}
             onClosed={() => { setMe(null); setAuth("out"); history.replaceState(null, "", urlFor({ name: "list" })); setView({ name: "list" }); }} />
         )}
-        {auth === "in" && view.name === "inquiries" && <InquiriesView lang={lang} onBack={() => go({ name: "list" })} onSeen={markSeen} />}
-        {auth === "in" && view.name === "workshops" && <WorkshopsView lang={lang} onBack={() => go({ name: "list" })} onManage={(handle) => actAs(handle)} />}
-        {auth === "in" && view.name === "trash" && <TrashView lang={lang} onBack={() => go({ name: "list" })} />}
-        {auth === "in" && view.name === "edit" && (
+        {shown === "in" && view.name === "inquiries" && <InquiriesView lang={lang} onBack={() => go({ name: "list" })} onSeen={markSeen} />}
+        {shown === "in" && view.name === "workshops" && <WorkshopsView lang={lang} onBack={() => go({ name: "list" })} onManage={(handle) => actAs(handle)} />}
+        {shown === "in" && view.name === "trash" && <TrashView lang={lang} onBack={() => go({ name: "list" })} />}
+        {shown === "in" && view.name === "edit" && (
           <ProjectEditor
             key={view.id ?? "new"}
             lang={lang}
