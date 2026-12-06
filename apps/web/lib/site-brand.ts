@@ -1,6 +1,7 @@
 // The workshop as the website shows it. Strongest first: "Site settings" in the admin panel, contacts set on the hosting
 // (NEXT_PUBLIC_*, main site only), brand/brand.json. A saved change appears on the site within about a minute, like a
 // published work. Workshop profiles (/w/name) start from brand/template.json (neutral texts) and the workshop's name.
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import template from "../brand/template.json" with { type: "json" };
 import { brand as standard, withSettings, type Brand, type BrandLocale } from "./brand.ts";
@@ -47,4 +48,11 @@ export const getBrand = cache(async (handle?: string): Promise<Brand> => {
 /** The main site's own profile name (its works are shown at /uz, not under /w/name); null without the API. */
 export async function mainHandle(): Promise<string | null> {
   return (await loadSite())?.workshop?.handle ?? null;
+}
+
+/** Before a profile page (/w/name/...) loads its works: the main workshop's pages live at /uz/... (`rest` is the part
+ * after the name), and an unknown or blocked profile is "not found" instead of a failed request to the site API. */
+export async function checkProfile(locale: string, handle: string, rest = ""): Promise<void> {
+  if (handle === (await mainHandle())) redirect(`/${locale}${rest}`);
+  if (!(await getWorkshop(handle))) notFound();
 }
